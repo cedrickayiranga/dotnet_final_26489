@@ -17,7 +17,7 @@ On first start the app creates its tables and fills them with demo data. Migrati
 
 ### Shared database `auca1`
 
-All Stadium tables live in their own PostgreSQL schema called **`stadium`** (`stadium."Events"`, `stadium."Bookings"`, …). Other projects in `auca1`, such as AQUA, are never touched. The app never drops the database.
+All Stadium tables live in their own PostgreSQL schema called **`stadium`** (`stadium."Events"`, `stadium."Bookings"`, …).
 
 In *Development*, when the Stadium table layout changes (`DbInitializer.SchemaVersion`), only the `stadium` schema is rebuilt. To reset the demo data yourself, run:
 
@@ -98,14 +98,6 @@ An administrator can grant or deny single permissions per staff member. Nobody c
 
 All the numbers above can be changed in **Settings → Booking rules**.
 
-## Email
 
-Email is off by default. Notifications are still saved in the app (bell icon). In Development, verification and sign-in codes are shown on screen. To send real emails, fill in **Settings → Email** (SMTP, e.g. a Gmail app password) and use *Send test email*.
 
-## Not included (outside the specification or the scope of a student project)
 
-- Seat maps and reserved seat numbers. Tickets are sold by category.
-- Real online payments and automatic refunds. Payments are recorded by staff, and refunds are handled at the ticket office.
-- Scannable QR / barcode tickets. The pattern on the printed confirmation is decorative; the booking reference is the proof.
-- Password reset by email link. Administrators can set a new password on a staff account. Customers change their own password in Account settings, and a customer registered at the ticket office gets a temporary password.
-- Multi-language user interface. The language preference is saved but the UI is in English.
