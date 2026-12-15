@@ -1,6 +1,6 @@
 # Stadium Management System
 
-ASP.NET Core MVC (.NET 8) + PostgreSQL. It uses the same backend structure as AQUA (Data folder initialisation, Services, permission filters, settings table), with the Stadium functional requirements.
+ASP.NET Core MVC (.NET 8) + PostgreSQL.
 
 ## Run it in Visual Studio
 
