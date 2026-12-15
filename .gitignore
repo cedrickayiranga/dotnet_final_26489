@@ -1,0 +1,8 @@
+bin/
+obj/
+.vs/
+*.user
+Stadium/Controllers/Data/uploads/events/*
+!Stadium/Controllers/Data/uploads/events/.gitkeep
+Stadium/wwwroot/uploads/branding/*
+!Stadium/wwwroot/uploads/branding/.gitkeep

@@ -1,0 +1,122 @@
+@model EventDetailsViewModel
+@inject CurrentUser Me
+@inject SettingsService Settings
+@{
+    var e = Model.Event;
+    ViewData["Title"] = e.Name;
+    var cur = Settings.Get("Currency", "RWF");
+    var banner = e.ImageFile != null ? $"background-image:url('{Url.Action("Image", new { id = e.Id })}')" : "";
+    var firstAvailable = Model.Categories.FirstOrDefault(c => c.Remaining > 0);
+    var canBookHere = Model.NotBookableReason == null && (!Me.IsInternal);
+}
+<a class="back-link" asp-action="Catalogue"><i data-lucide="arrow-left" class="ico-16"></i> All events</a>
+
+<div class="event-banner" style="@banner">
+    <span class="type-icon"><i data-lucide="@e.Type.Icon()"></i></span>
+    <div class="eb-text">
+        <span class="badge tone-@e.Status.Tone()" style="background:rgba(255,255,255,.9)">@e.Type.DisplayName() · @e.Status.DisplayName()</span>
+        <h1 class="mt-1">@e.Name</h1>
+        <div class="eb-meta">
+            <span><i data-lucide="calendar" class="ico-16"></i> @e.StartAt.ToString("dddd dd MMMM yyyy")</span>
+            <span><i data-lucide="clock" class="ico-16"></i> @e.StartAt.ToString("HH:mm")@(e.EndAt.HasValue ? " – " + e.EndAt.Value.ToString("HH:mm") : "")</span>
+            <span><i data-lucide="map-pin" class="ico-16"></i> @e.Venue</span>
+        </div>
+    </div>
+</div>
+
+<div class="grid grid-main-rail" style="grid-template-columns:minmax(0,1fr) 380px">
+    <div class="stack">
+        <div class="card">
+            <div class="card-head"><span class="icon-tile"><i data-lucide="info"></i></span><h2 class="card-title">About this event</h2></div>
+            <div class="card-body"><p class="pre-line mb-0">@e.Description</p></div>
+        </div>
+
+        <div class="card">
+            <div class="card-head bordered"><span class="icon-tile"><i data-lucide="tags"></i></span><h2 class="card-title">Ticket categories</h2></div>
+            @if (!Model.Categories.Any())
+            {
+                <div class="empty"><div class="empty-title">Ticket prices are not available yet</div></div>
+            }
+            else
+            {
+                <div class="table-wrap">
+                    <table class="data stack-sm">
+                        <thead><tr><th>Category</th><th class="right">Price</th><th class="right">Availability</th></tr></thead>
+                        <tbody>
+                            @foreach (var c in Model.Categories)
+                            {
+                                <tr>
+                                    <td data-label="Category"><span class="cell-strong">@c.Category.Name</span>
+                                        @if (!string.IsNullOrEmpty(c.Category.Description)) { <span class="small muted" style="display:block">@c.Category.Description</span> }</td>
+                                    <td data-label="Price" class="right money">@UiHelpers.Money(c.Category.Price, cur)</td>
+                                    <td data-label="Availability" class="right">
+                                        @if (c.Remaining == 0) { <span class="badge tone-danger">Sold out</span> }
+                                        else { <span class="mono">@c.Remaining.ToString("N0")</span> <span class="small muted">left</span> }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+
+    <!-- Booking panel -->
+    <div>
+        <div class="card sticky-panel">
+            <div class="card-head"><span class="icon-tile tone-success"><i data-lucide="ticket"></i></span><h2 class="card-title">Book tickets</h2></div>
+            <div class="card-body">
+                @if (Model.NotBookableReason != null)
+                {
+                    <div class="alert alert-warning mb-0"><i data-lucide="info"></i><div class="alert-text">@Model.NotBookableReason</div></div>
+                }
+                else if (firstAvailable == null)
+                {
+                    <div class="alert alert-error mb-0"><i data-lucide="ban"></i><div class="alert-text">All tickets for this event are sold out.</div></div>
+                }
+                else if (Me.IsInternal)
+                {
+                    <p class="small text-2">You are signed in as staff. Record a sale for a customer at the ticket office.</p>
+                    <a class="btn btn-primary btn-block" asp-controller="Bookings" asp-action="New" asp-route-eventId="@e.Id"><i data-lucide="plus-circle"></i> New booking for a customer</a>
+                }
+                else
+                {
+                    <form asp-controller="Bookings" asp-action="Review" method="get" data-ticket-picker data-currency="@cur" data-max="@Model.MaxPerBooking">
+                        <input type="hidden" name="eventId" value="@e.Id" />
+                        <div class="section-label">1. Choose a category</div>
+                        @foreach (var c in Model.Categories)
+                        {
+                            var soldOut = c.Remaining == 0;
+                            <label class="ticket-option @(soldOut ? "is-disabled" : "")">
+                                <input type="radio" name="categoryId" value="@c.Category.Id" data-price="@c.Category.Price.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                                       data-left="@c.Remaining" disabled="@soldOut" checked="@(c == firstAvailable)" />
+                                <span class="t-main"><span class="t-name">@c.Category.Name</span>
+                                    @if (!string.IsNullOrEmpty(c.Category.Description)) { <span class="t-desc" style="display:block">@c.Category.Description</span> }</span>
+                                <span><span class="t-price" style="display:block">@UiHelpers.Money(c.Category.Price, cur)</span>
+                                    <span class="t-left" style="display:block">@(soldOut ? "Sold out" : c.Remaining.ToString("N0") + " left")</span></span>
+                            </label>
+                        }
+
+                        <div class="section-label mt-3">2. How many tickets?</div>
+                        <div class="row-between">
+                            <div class="qty">
+                                <button type="button" data-step="-" aria-label="One less">−</button>
+                                <input type="number" name="quantity" value="1" min="1" max="@Model.MaxPerBooking" aria-label="Number of tickets" />
+                                <button type="button" data-step="+" aria-label="One more">+</button>
+                            </div>
+                            <span class="small muted">Max @Model.MaxPerBooking per booking</span>
+                        </div>
+
+                        <div class="total-line"><span class="label">Total</span><span class="mono" data-total>—</span></div>
+                        <button type="submit" class="btn btn-primary btn-block" data-book-btn>Continue <i data-lucide="arrow-right"></i></button>
+                        @if (!Me.IsCustomer)
+                        {
+                            <p class="hint mt-1 mb-0" style="text-align:center">You will sign in or create an account on the next step.</p>
+                        }
+                    </form>
+                }
+            </div>
+        </div>
+    </div>
+</div>

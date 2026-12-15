@@ -1,0 +1,76 @@
+@model BookingListViewModel
+@inject SettingsService Settings
+@{
+    ViewData["Title"] = "Bookings";
+    var cur = Settings.Get("Currency", "RWF");
+    var hasFilters = !string.IsNullOrEmpty(Model.Search) || Model.EventId.HasValue || Model.From.HasValue || Model.To.HasValue;
+    var total = Model.StatusCounts.Values.Sum();
+}
+<div class="page-header">
+    <div>
+        <div class="eyebrow">Operations</div>
+        <h1 class="page-title">Bookings</h1>
+        <p class="subtitle">Search bookings, record payments and handle cancellations.</p>
+    </div>
+    <div class="page-actions"><a class="btn btn-primary" asp-action="New"><i data-lucide="plus-circle"></i> New booking</a></div>
+</div>
+
+<div class="chips mb-2">
+    <a class="chip @(Model.Status == null ? "active" : "")" asp-action="Index" asp-route-Search="@Model.Search" asp-route-EventId="@Model.EventId">All <span class="mono">@total</span></a>
+    @foreach (var s in Enum.GetValues<BookingStatus>())
+    {
+        <a class="chip @(Model.Status == s ? "active" : "")" asp-action="Index" asp-route-Status="@s" asp-route-Search="@Model.Search" asp-route-EventId="@Model.EventId">@s.DisplayName() <span class="mono">@Model.StatusCounts.GetValueOrDefault(s)</span></a>
+    }
+</div>
+
+<form asp-action="Index" method="get" class="card mb-2">
+    <input type="hidden" name="Status" value="@Model.Status" />
+    <div class="card-body filter-bar">
+        <div class="field grow">
+            <label class="label" for="Search">Search</label>
+            <input asp-for="Search" class="input" placeholder="Reference, customer name, email or phone" />
+        </div>
+        <div class="field" style="min-width:220px">
+            <label class="label" for="EventId">Event</label>
+            <select asp-for="EventId" asp-items="Model.Events" class="select"><option value="">All events</option></select>
+        </div>
+        <div class="field"><label class="label" for="From">Booked from</label><input asp-for="From" type="date" class="input" /></div>
+        <div class="field"><label class="label" for="To">to</label><input asp-for="To" type="date" class="input" /></div>
+        <div class="row" style="align-self:flex-end">
+            <button type="submit" class="btn btn-primary"><i data-lucide="search"></i> Search</button>
+            @if (hasFilters) { <a asp-action="Index" asp-route-Status="@Model.Status" class="btn btn-ghost">Clear</a> }
+        </div>
+    </div>
+</form>
+
+<div class="card">
+    @if (!Model.Results.Any())
+    {
+        <div class="empty"><i data-lucide="search-x"></i><div class="empty-title">No bookings found</div><div class="empty-hint">Try another reference, name or filter.</div></div>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="data stack-sm" id="bookingsTable" data-table data-page-size="20">
+                <thead><tr><th data-sort>Reference</th><th data-sort>Customer</th><th data-sort>Event</th><th>Tickets</th><th class="right" data-sort>Total</th><th data-sort>Status</th><th data-sort>Booked</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var b in Model.Results)
+                    {
+                        <tr data-row>
+                            <td data-label="Reference"><a asp-action="Details" asp-route-id="@b.Id"><code>@b.Reference</code></a></td>
+                            <td data-label="Customer" class="cell-strong">@(b.Customer!.FullName)<div class="small muted">@(b.Customer.Phone ?? b.Customer.Email)</div></td>
+                            <td data-label="Event">@(b.Event!.Name)<div class="small muted mono">@b.Event.StartAt.ToString("dd MMM yyyy HH:mm")</div></td>
+                            <td data-label="Tickets">@b.Quantity × @(b.TicketCategory!.Name)</td>
+                            <td data-label="Total" class="right money" data-value="@b.Total">@UiHelpers.Money(b.Total, cur)</td>
+                            <td data-label="Status"><partial name="_BookingStatus" model="b.Status" />
+                                @if (b.Status == BookingStatus.PendingPayment && b.ExpiresAt.HasValue) { <div class="small muted mono">until @b.ExpiresAt.Value.ToString("dd MMM HH:mm")</div> }</td>
+                            <td data-label="Booked" class="mono nowrap small" data-value="@b.CreatedAt.ToString("yyyyMMddHHmm")">@b.CreatedAt.ToString("dd MMM yyyy HH:mm")<div class="muted">@b.Channel.DisplayName()</div></td>
+                            <td class="actions"><a class="btn btn-secondary btn-sm" asp-action="Details" asp-route-id="@b.Id">Open</a></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <div class="card-foot">Showing the latest @Model.Results.Count booking(s) that match. Pending bookings expire automatically when unpaid.</div>
+    }
+</div>

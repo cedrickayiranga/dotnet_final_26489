@@ -1,0 +1,33 @@
+@model AppManagementViewModel
+@{
+    var roles = Roles.All;
+}
+<div class="card">
+    <div class="card-head bordered"><span class="icon-tile tone-purple"><i data-lucide="shield"></i></span><h2 class="card-title">Roles &amp; default permissions</h2>
+        <a class="card-action" asp-controller="Staff" asp-action="Index">Per-person overrides are set on each staff account</a></div>
+    <div class="table-wrap">
+        <table class="data">
+            <thead><tr><th>Permission</th><th>Area</th>
+                @foreach (var r in roles)
+                {
+                    <th class="right">@r</th>
+                }
+            </tr></thead>
+            <tbody>
+                @foreach (var p in Permissions.All)
+                {
+                    <tr>
+                        <td class="cell-strong">@p.Label</td>
+                        <td class="small text-2">@p.Module</td>
+                        @foreach (var r in roles)
+                        {
+                            var has = Permissions.RoleDefaults[r].Contains(p.Key);
+                            <td class="right">@if (has) { <i data-lucide="check" class="ico-16" style="color:var(--success)" aria-label="Yes"></i> } else { <span class="muted" aria-label="No">–</span> }</td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    <div class="card-foot">Roles are fixed: Administrator (manages everything), Staff (ticket office: bookings, payments, customers), Customer (books own tickets). Customers never get access to the administration portal.</div>
+</div>

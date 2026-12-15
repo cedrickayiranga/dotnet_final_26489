@@ -1,0 +1,123 @@
+@inject Stadium.Data.AppDbContext Db
+@inject CurrentUser Me
+@inject SettingsService Settings
+@using Microsoft.EntityFrameworkCore
+@{
+    // ===== Customer-facing portal =====
+    var user = Me.User;
+    var signedIn = user != null;
+    var unread = signedIn ? await Db.Notifications.CountAsync(n => n.UserId == Me.Id && !n.IsRead) : 0;
+    var ctrl = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
+    var act = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
+    var stadium = Settings.Get("StadiumName", "Stadium");
+    var logo = Settings.Get("LogoImage");
+
+    // The "My account" sub-navigation for signed-in customers
+    var accountArea = Me.IsCustomer && (ctrl == "Bookings" || ctrl == "Notifications" || (ctrl == "Account" && act == "Settings") || (ctrl == "Home" && act == "MyDashboard"));
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <partial name="_Head" />
+</head>
+<body class="public-body">
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="pub-nav">
+        <div class="pub-nav-inner">
+            <a class="logo" asp-controller="Home" asp-action="Index">
+                @if (!string.IsNullOrEmpty(logo))
+                {
+                    <span class="logo-mark" style="background:#fff url('@logo') center/cover"></span>
+                }
+                else
+                {
+                    <span class="logo-mark"><i data-lucide="trophy"></i></span>
+                }
+                <span class="logo-text">@stadium<small>Tickets &amp; events</small></span>
+            </a>
+            <nav class="pub-links" aria-label="Main">
+                <a asp-controller="Home" asp-action="Index" class="@(ctrl == "Home" && act == "Index" ? "active" : "")">Home</a>
+                <a asp-controller="Events" asp-action="Catalogue" class="@(ctrl == "Events" ? "active" : "")">Events</a>
+                @if (Me.IsCustomer)
+                {
+                    <a asp-controller="Bookings" asp-action="Mine" class="@(ctrl == "Bookings" ? "active" : "")">My Bookings</a>
+                }
+            </nav>
+            <div class="pub-right">
+                @if (signedIn)
+                {
+                    <a class="icon-btn" asp-controller="Notifications" asp-action="Index" aria-label="Notifications">
+                        <i data-lucide="bell"></i>
+                        @if (unread > 0)
+                        {
+                            <span class="count-badge">@unread</span>
+                        }
+                    </a>
+                    <div class="user-menu">
+                        <button type="button" class="user-btn" data-usermenu aria-haspopup="true" aria-expanded="false">
+                            <span class="avatar">@(UiHelpers.Initials(user!.FullName))</span>
+                            <span class="user-meta"><span class="user-name">@user.FullName</span><span class="role-chip">@Me.Role</span></span>
+                            <i data-lucide="chevron-down" class="ico-16"></i>
+                        </button>
+                        <div class="user-drop" hidden>
+                            @if (Me.IsCustomer)
+                            {
+                                <a asp-controller="Home" asp-action="MyDashboard"><i data-lucide="layout-dashboard" class="ico-16"></i> My dashboard</a>
+                                <a asp-controller="Bookings" asp-action="Mine"><i data-lucide="ticket" class="ico-16"></i> My bookings</a>
+                            }
+                            else
+                            {
+                                <a asp-controller="Home" asp-action="Dashboard"><i data-lucide="layout-dashboard" class="ico-16"></i> Staff portal</a>
+                            }
+                            <a asp-controller="Account" asp-action="Settings"><i data-lucide="user-cog" class="ico-16"></i> My profile</a>
+                            <form asp-controller="Account" asp-action="Logout" method="post">
+                                <button type="submit" class="danger"><i data-lucide="log-out" class="ico-16"></i> Sign out</button>
+                            </form>
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    <a class="btn btn-ghost btn-sm" asp-controller="Account" asp-action="Login">Sign in</a>
+                    <a class="btn btn-primary btn-sm" asp-controller="Account" asp-action="Register">Register</a>
+                }
+                <button type="button" class="pub-menu-btn icon-btn" data-pub-menu aria-label="Menu"><i data-lucide="menu"></i></button>
+            </div>
+        </div>
+    </header>
+
+    @if (accountArea)
+    {
+        <nav class="pub-sub" aria-label="My account">
+            <div class="pub-sub-inner">
+                <a asp-controller="Home" asp-action="MyDashboard" class="@(act == "MyDashboard" ? "active" : "")"><i data-lucide="layout-dashboard"></i> My Dashboard</a>
+                <a asp-controller="Bookings" asp-action="Mine" class="@(ctrl == "Bookings" ? "active" : "")"><i data-lucide="ticket"></i> My Bookings</a>
+                <a asp-controller="Notifications" asp-action="Index" class="@(ctrl == "Notifications" ? "active" : "")"><i data-lucide="bell"></i> Notifications</a>
+                <a asp-controller="Account" asp-action="Settings" class="@(ctrl == "Account" ? "active" : "")"><i data-lucide="user"></i> My Profile</a>
+            </div>
+        </nav>
+    }
+
+    <main id="main" tabindex="-1" class="@(ViewData["FullWidth"] as bool? == true ? "" : "pub-main") page-enter">
+        @if (TempData["Error"] != null)
+        {
+            <div class="alert alert-error" role="alert" style="@(ViewData["FullWidth"] as bool? == true ? "max-width:1192px;margin:20px auto" : "")">
+                <i data-lucide="alert-triangle"></i>
+                <div class="alert-text">@TempData["Error"]</div>
+            </div>
+        }
+        @RenderBody()
+    </main>
+
+    <footer class="pub-footer">
+        <div class="pub-footer-inner">
+            <span><strong>@stadium</strong> &middot; @Settings.Get("DefaultVenue")</span>
+            <span>Tickets office: <span class="mono">@Settings.Get("SupportPhone")</span> &middot; <a href="mailto:@Settings.Get("SupportEmail")">@Settings.Get("SupportEmail")</a></span>
+        </div>
+    </footer>
+
+    <partial name="_Overlays" />
+    <partial name="_Scripts" />
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

@@ -1,0 +1,62 @@
+@model CategoryListViewModel
+@inject SettingsService Settings
+@{
+    ViewData["Title"] = "Ticket categories";
+    var cur = Settings.Get("Currency", "RWF");
+}
+<a class="back-link" asp-action="Index"><i data-lucide="arrow-left" class="ico-16"></i> All events</a>
+<div class="page-header">
+    <div>
+        <div class="eyebrow">Events</div>
+        <h1 class="page-title">Ticket categories</h1>
+        <p class="subtitle">Prices and availability of every ticket category. Categories are edited on their event.</p>
+    </div>
+</div>
+
+<form asp-action="Categories" method="get" class="card mb-2">
+    <div class="card-body filter-bar">
+        <div class="field grow">
+            <label class="label" for="Search">Search</label>
+            <input asp-for="Search" class="input" placeholder="Category or event name" />
+        </div>
+        <div class="field" style="min-width:240px">
+            <label class="label" for="EventId">Event</label>
+            <select asp-for="EventId" asp-items="Model.Events" class="select"><option value="">All events</option></select>
+        </div>
+        <div class="row" style="align-self:flex-end">
+            <button type="submit" class="btn btn-primary"><i data-lucide="filter"></i> Filter</button>
+            <a asp-action="Categories" class="btn btn-ghost">Clear</a>
+        </div>
+    </div>
+</form>
+
+<div class="card">
+    @if (!Model.Rows.Any())
+    {
+        <div class="empty"><i data-lucide="tags"></i><div class="empty-title">No ticket categories found</div></div>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="data stack-sm" id="catTable" data-table data-page-size="20">
+                <thead><tr><th data-sort>Event</th><th data-sort>Date</th><th data-sort>Category</th><th class="right" data-sort>Price</th><th class="right" data-sort>Allocated</th><th class="right" data-sort>Sold</th><th class="right" data-sort>Left</th><th>Event status</th></tr></thead>
+                <tbody>
+                    @foreach (var r in Model.Rows)
+                    {
+                        var ev = r.Category.Event!;
+                        <tr data-row>
+                            <td data-label="Event" class="cell-strong"><a asp-action="Details" asp-route-id="@ev.Id">@ev.Name</a></td>
+                            <td data-label="Date" class="mono nowrap" data-value="@ev.StartAt.ToString("yyyyMMddHHmm")">@ev.StartAt.ToString("dd MMM yyyy")</td>
+                            <td data-label="Category">@r.Category.Name</td>
+                            <td data-label="Price" class="right money" data-value="@r.Category.Price">@UiHelpers.Money(r.Category.Price, cur)</td>
+                            <td data-label="Allocated" class="right mono" data-value="@r.Category.Quantity">@r.Category.Quantity.ToString("N0")</td>
+                            <td data-label="Sold" class="right mono" data-value="@r.Sold">@r.Sold.ToString("N0")</td>
+                            <td data-label="Left" class="right mono" data-value="@r.Remaining">@r.Remaining.ToString("N0")</td>
+                            <td data-label="Status"><partial name="_EventStatus" model="ev.Status" /></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>

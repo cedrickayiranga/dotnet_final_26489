@@ -1,0 +1,30 @@
+@model AppManagementViewModel
+<form asp-action="SaveSettings" method="post" class="card" data-dirty-watch>
+    <input type="hidden" name="tab" value="booking" />
+    <div class="card-head"><span class="icon-tile tone-success"><i data-lucide="ticket"></i></span><h2 class="card-title">Booking rules</h2></div>
+    <div class="card-body">
+        <div class="form-grid">
+            <div class="field">
+                <label class="label" for="BookingExpiryHours">Pay within (hours)</label>
+                <input id="BookingExpiryHours" name="settings[BookingExpiryHours]" type="number" min="1" max="720" class="input mono" value="@Model.S("BookingExpiryHours", "48")" />
+                <span class="hint">Unpaid bookings expire after this time (or when the event starts) and the tickets go back on sale.</span>
+            </div>
+            <div class="field">
+                <label class="label" for="CancelDeadlineHours">Customer cancellation deadline (hours before the event)</label>
+                <input id="CancelDeadlineHours" name="settings[CancelDeadlineHours]" type="number" min="0" max="720" class="input mono" value="@Model.S("CancelDeadlineHours", "24")" />
+                <span class="hint">After this, only staff can cancel a booking.</span>
+            </div>
+            <div class="field">
+                <label class="label" for="MaxTicketsPerBooking">Maximum tickets per online booking</label>
+                <input id="MaxTicketsPerBooking" name="settings[MaxTicketsPerBooking]" type="number" min="1" max="100" class="input mono" value="@Model.S("MaxTicketsPerBooking", "10")" />
+                <span class="hint">Limits customer bookings. The ticket office is limited only by availability.</span>
+            </div>
+        </div>
+        <div class="toggle-row mt-2" style="border-bottom:0">
+            <div><span class="t-label">Demonstration payment</span>
+                <span class="hint">Lets customers mark their own booking as paid with a clearly labelled “Demo” payment. No real money is charged — use only for testing and class demonstrations.</span></div>
+            <span class="toggle"><input type="checkbox" name="settings[AllowDemoPayment]" value="true" checked="@Model.On("AllowDemoPayment")" aria-label="Allow demonstration payment" /><span class="track"></span></span>
+        </div>
+    </div>
+    <div class="save-bar"><span class="unsaved">Unsaved changes</span><button type="submit" class="btn btn-primary"><i data-lucide="save"></i> Save booking rules</button></div>
+</form>

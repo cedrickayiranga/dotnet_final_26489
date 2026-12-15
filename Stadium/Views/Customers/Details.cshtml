@@ -1,0 +1,82 @@
+@model CustomerDetailsViewModel
+@inject SettingsService Settings
+@inject CurrentUser Me
+@{
+    var c = Model.Customer;
+    ViewData["Title"] = c.FullName;
+    var cur = Settings.Get("Currency", "RWF");
+}
+<a class="back-link" asp-action="Index"><i data-lucide="arrow-left" class="ico-16"></i> All customers</a>
+<div class="page-header">
+    <div class="row" style="gap:14px">
+        <span class="avatar lg" style="width:56px;height:56px;font-size:20px">@UiHelpers.Initials(c.FullName)</span>
+        <div>
+            <div class="eyebrow">Customer</div>
+            <h1 class="page-title">@c.FullName</h1>
+            <p class="subtitle">@c.Email &middot; <span class="mono">@(c.Phone ?? "-")</span></p>
+        </div>
+    </div>
+    <div class="page-actions">
+        <a class="btn btn-secondary" asp-action="Edit" asp-route-id="@c.Id"><i data-lucide="pencil"></i> Edit</a>
+        @if (Me.Has(Permissions.ManageBookings) && c.IsActive)
+        {
+            <a class="btn btn-primary" asp-controller="Bookings" asp-action="New" asp-route-customerId="@c.Id"><i data-lucide="plus-circle"></i> New booking</a>
+        }
+    </div>
+</div>
+
+@if (!c.IsActive)
+{
+    <div class="alert alert-warning"><i data-lucide="user-x"></i><div class="alert-text">This account is <strong>inactive</strong>: the customer cannot sign in or book.</div></div>
+}
+
+<div class="grid grid-4 mb-2">
+    <partial name="_StatCard" model='new StatCardModel { Label = "Bookings", Value = Model.Bookings.Count.ToString(), Icon = "receipt", Tone = "accent" }' />
+    <partial name="_StatCard" model='new StatCardModel { Label = "Active", Value = Model.Active.ToString(), Icon = "ticket", Tone = "warning", Hint = "Pending or paid" }' />
+    <partial name="_StatCard" model='new StatCardModel { Label = "Tickets paid", Value = Model.TicketsPaid.ToString(), Icon = "ticket-check", Tone = "success" }' />
+    <partial name="_StatCard" model='new StatCardModel { Label = "Total paid", Value = UiHelpers.Money(Model.Paid, cur), Icon = "banknote", Tone = "info" }' />
+</div>
+
+<div class="grid grid-main-rail">
+    <div class="card">
+        <div class="card-head bordered"><span class="icon-tile"><i data-lucide="history"></i></span><h2 class="card-title">Booking history</h2></div>
+        @if (!Model.Bookings.Any())
+        {
+            <div class="empty"><i data-lucide="ticket"></i><div class="empty-title">No bookings yet</div></div>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table class="data stack-sm">
+                    <thead><tr><th>Reference</th><th>Event</th><th>Tickets</th><th class="right">Total</th><th>Status</th><th>Booked</th></tr></thead>
+                    <tbody>
+                        @foreach (var b in Model.Bookings)
+                        {
+                            <tr>
+                                <td data-label="Reference"><a asp-controller="Bookings" asp-action="Details" asp-route-id="@b.Id"><code>@b.Reference</code></a></td>
+                                <td data-label="Event">@(b.Event!.Name)<div class="small muted mono">@b.Event.StartAt.ToString("dd MMM yyyy HH:mm")</div></td>
+                                <td data-label="Tickets">@b.Quantity × @(b.TicketCategory!.Name)</td>
+                                <td data-label="Total" class="right money">@UiHelpers.Money(b.Total, cur)</td>
+                                <td data-label="Status"><partial name="_BookingStatus" model="b.Status" /></td>
+                                <td data-label="Booked" class="mono small nowrap">@b.CreatedAt.ToString("dd MMM yyyy")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+    <div class="card">
+        <div class="card-head"><span class="icon-tile tone-info"><i data-lucide="user"></i></span><h2 class="card-title">Account</h2></div>
+        <div class="card-body">
+            <dl class="dl">
+                <dt>Email</dt><dd>@c.Email</dd>
+                <dt>Phone</dt><dd class="mono">@(c.Phone ?? "-")</dd>
+                <dt>Status</dt><dd><span class="badge has-dot tone-@(c.IsActive ? "success" : "neutral")">@(c.IsActive ? "Active" : "Inactive")</span></dd>
+                <dt>Email verified</dt><dd>@(c.AccountStatus == AccountStatus.Active ? "Yes" : "No")</dd>
+                <dt>Registered</dt><dd class="mono">@c.CreatedAt.ToString("dd MMM yyyy")</dd>
+                <dt>Last sign-in</dt><dd class="mono">@(c.LastLoginAt?.ToString("dd MMM yyyy HH:mm") ?? "-")</dd>
+            </dl>
+        </div>
+    </div>
+</div>

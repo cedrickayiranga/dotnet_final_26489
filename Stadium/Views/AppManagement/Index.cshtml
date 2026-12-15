@@ -1,0 +1,46 @@
+@model AppManagementViewModel
+@{
+    ViewData["Title"] = "Settings";
+    var tabs = new List<(string Key, string Label, string Icon, string Tone)>
+    {
+        ("general", "General", "landmark", "accent"),
+        ("booking", "Booking rules", "ticket", "success"),
+        ("appearance", "Appearance", "palette", "warning"),
+        ("security", "Security", "lock", "danger"),
+        ("email", "Email", "mail", "success"),
+        ("system", "System", "server", "neutral"),
+        ("support", "Support", "life-buoy", "info"),
+        ("roles", "Roles", "shield", "purple")
+    };
+    var partialName = Model.Tab switch
+    {
+        "booking" => "_BookingTab",
+        "appearance" => "_AppearanceTab",
+        "security" => "_SecurityTab",
+        "email" => "_EmailTab",
+        "system" => "_SystemTab",
+        "support" => "_SupportTab",
+        "roles" => "_RolesTab",
+        _ => "_GeneralTab"
+    };
+}
+<div class="page-header">
+    <div>
+        <div class="eyebrow">Management</div>
+        <h1 class="page-title">Settings</h1>
+        <p class="subtitle">Stadium information, booking rules, appearance, security and system settings.</p>
+    </div>
+</div>
+
+<nav class="tabs" aria-label="Settings sections">
+    @foreach (var t in tabs)
+    {
+        <a class="tab tone-@t.Tone @(Model.Tab == t.Key ? "active" : "")" asp-action="Index" asp-route-tab="@t.Key" aria-current="@(Model.Tab == t.Key ? "page" : null)">
+            <i data-lucide="@t.Icon"></i> @t.Label
+        </a>
+    }
+</nav>
+
+<div class="page-enter">
+    <partial name="@partialName" model="Model" />
+</div>

@@ -1,0 +1,38 @@
+@model List<ActivityLog>
+@* Audit trail: actor, action, time *@
+@{
+    string Tone(string action) => action switch
+    {
+        "Payment recorded" or "Event published" => "success",
+        "Booking cancelled" or "Event cancelled" or "Event deleted" => "danger",
+        "Booking created" => "warning",
+        "Event completed" => "info",
+        _ => "accent"
+    };
+}
+@if (!Model.Any())
+{
+    <div class="empty">
+        <i data-lucide="history"></i>
+        <div class="empty-title">No history yet</div>
+        <div class="empty-hint">Changes will be recorded here with who made them and when.</div>
+    </div>
+}
+else
+{
+    <div class="card-body timeline">
+        @foreach (var a in Model)
+        {
+            <div class="tl-item tone-@Tone(a.Action)">
+                <div class="tl-head">
+                    <span><span class="tl-who">@(a.User?.FullName ?? "System")</span> &middot; @a.Action</span>
+                    <span class="tl-date">@a.CreatedAt.ToString("dd MMM, HH:mm")</span>
+                </div>
+                @if (!string.IsNullOrEmpty(a.Details))
+                {
+                    <div class="tl-text">@a.Details</div>
+                }
+            </div>
+        }
+    </div>
+}

@@ -1,0 +1,57 @@
+@model AppManagementViewModel
+@{
+    var hero = Model.S("HeroImage");
+    var currencies = new[] { "RWF", "USD", "EUR", "KES", "UGX" };
+}
+<div class="stack">
+    <form asp-action="SaveSettings" method="post" class="card" data-dirty-watch>
+        <input type="hidden" name="tab" value="general" />
+        <div class="card-head"><span class="icon-tile"><i data-lucide="landmark"></i></span><h2 class="card-title">Stadium information</h2></div>
+        <div class="card-body form-grid">
+            <div class="field"><label class="label" for="StadiumName">Stadium name <span class="req">*</span></label><input id="StadiumName" name="settings[StadiumName]" class="input" maxlength="100" value="@Model.S("StadiumName")" required /><span class="hint">Shown in the header, on tickets and reports.</span></div>
+            <div class="field"><label class="label" for="DefaultVenue">Default venue</label><input id="DefaultVenue" name="settings[DefaultVenue]" class="input" maxlength="150" value="@Model.S("DefaultVenue")" /><span class="hint">Pre-filled when creating an event.</span></div>
+            <div class="field full"><label class="label" for="Tagline">Tagline</label><input id="Tagline" name="settings[Tagline]" class="input" maxlength="160" value="@Model.S("Tagline")" /><span class="hint">Shown on the home page and sign-in page.</span></div>
+            <div class="field">
+                <label class="label" for="Currency">Currency</label>
+                <select id="Currency" name="settings[Currency]" class="select">
+                    @foreach (var c in currencies)
+                    {
+                        if (Model.S("Currency", "RWF") == c)
+                        {
+                            <option value="@c" selected>@c</option>
+                        }
+                        else
+                        {
+                            <option value="@c">@c</option>
+                        }
+                    }
+                </select>
+                <span class="hint">Label only; amounts are not converted.</span>
+            </div>
+        </div>
+        <div class="save-bar"><span class="unsaved">Unsaved changes</span><button type="submit" class="btn btn-primary"><i data-lucide="save"></i> Save</button></div>
+    </form>
+
+    <div class="card">
+        <div class="card-head"><span class="icon-tile tone-info"><i data-lucide="image"></i></span><h2 class="card-title">Home page image</h2>
+            <span class="card-action small muted">JPG, PNG or WEBP &middot; max 5 MB</span></div>
+        <div class="card-body image-slot" style="border:0">
+            <div class="image-preview" style="@(string.IsNullOrEmpty(hero) ? "" : $"background-image:url('{hero}')")">@(string.IsNullOrEmpty(hero) ? "Default pitch design" : "")</div>
+            <div>
+                <p class="small text-2">Background of the public home page hero and the sign-in panel.</p>
+                <form asp-action="UploadImage" method="post" enctype="multipart/form-data" class="row wrap">
+                    <input type="hidden" name="slot" value="hero" />
+                    <input type="file" name="image" accept=".jpg,.jpeg,.png,.webp" class="input" style="max-width:300px;padding-top:7px" required />
+                    <button type="submit" class="btn btn-secondary"><i data-lucide="upload"></i> @(string.IsNullOrEmpty(hero) ? "Upload" : "Replace")</button>
+                </form>
+                @if (!string.IsNullOrEmpty(hero))
+                {
+                    <form asp-action="RemoveImage" method="post" class="mt-1" data-confirm="Remove the home page image?" data-confirm-title="Remove image" data-confirm-ok="Remove">
+                        <input type="hidden" name="slot" value="hero" />
+                        <button type="submit" class="link-btn" style="color:var(--danger)">Remove image</button>
+                    </form>
+                }
+            </div>
+        </div>
+    </div>
+</div>

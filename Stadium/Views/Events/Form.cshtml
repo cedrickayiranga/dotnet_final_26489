@@ -1,0 +1,213 @@
+@model EventFormViewModel
+@inject SettingsService Settings
+@{
+    var isNew = Model.Id == 0;
+    ViewData["Title"] = isNew ? "New event" : "Edit " + Model.Name;
+    var cur = Settings.Get("Currency", "RWF");
+    var published = Model.Status == EventStatus.Published;
+    var hasBookings = Model.Held.Values.Sum() > 0;
+    var allocated = Model.Categories.Sum(c => c.Quantity ?? 0);
+    var types = Html.GetEnumSelectList<EventType>();
+    var formAction = isNew ? Url.Action("Create") : Url.Action("Edit", new { id = Model.Id });
+    var backUrl = isNew ? Url.Action("Index") : Url.Action("Details", new { id = Model.Id });
+    var imageUrl = Model.ExistingImage != null ? Url.Action("Image", new { id = Model.Id }) : null;
+}
+@if (isNew)
+{
+    <a class="back-link" asp-action="Index"><i data-lucide="arrow-left" class="ico-16"></i> All events</a>
+}
+else
+{
+    <a class="back-link" asp-action="Details" asp-route-id="@Model.Id"><i data-lucide="arrow-left" class="ico-16"></i> Back to the event</a>
+}
+
+<div class="page-header">
+    <div>
+        <div class="eyebrow">Events</div>
+        <h1 class="page-title">@(isNew ? "Create an event" : "Edit event")</h1>
+        <p class="subtitle">Fields marked <span class="req">*</span> are required. Save as a draft, or publish to open booking.</p>
+    </div>
+    @if (!isNew)
+    {
+        <div class="page-actions"><partial name="_EventStatus" model="Model.Status" /></div>
+    }
+</div>
+
+@if (Model.Problems.Any())
+{
+    <div class="checklist" role="alert">
+        <div class="cl-title"><i data-lucide="alert-triangle" class="ico-16"></i> Please fix the following</div>
+        <ul>
+            @foreach (var p in Model.Problems)
+            {
+                <li>@p</li>
+            }
+        </ul>
+    </div>
+}
+
+<form action="@formAction" method="post" asp-antiforgery="true" enctype="multipart/form-data" class="card" novalidate data-dirty-watch>
+    <input type="hidden" asp-for="Id" />
+
+    <!-- 1. Event information -->
+    <div class="form-section">
+        <h3><span class="num">1</span> Event information</h3>
+        <div class="form-grid">
+            <div class="field full">
+                <label asp-for="Name" class="label">Event name <span class="req">*</span></label>
+                <input asp-for="Name" class="input" maxlength="150" placeholder="e.g. APR FC vs Rayon Sports" />
+                <span asp-validation-for="Name"></span>
+            </div>
+            <div class="field">
+                <label asp-for="Type" class="label">Event type <span class="req">*</span></label>
+                <select asp-for="Type" asp-items="types" class="select"><option value="">Choose…</option></select>
+                <span asp-validation-for="Type"></span>
+            </div>
+            <div class="field">
+                <span class="label">Event image (optional)</span>
+                <label class="dropzone" style="padding:14px">
+                    <i data-lucide="image-plus"></i>
+                    <strong>Drag an image here or click</strong>
+                    <span class="hint">JPG, PNG or WEBP &middot; max 5 MB</span>
+                    <input type="file" name="Image" accept=".jpg,.jpeg,.png,.webp" />
+                </label>
+                <div class="selected-files"></div>
+                <span asp-validation-for="Image"></span>
+                @if (imageUrl != null)
+                {
+                    <div class="row mt-1" style="gap:10px">
+                        <span class="image-preview" style="width:96px;height:56px;background-image:url('@imageUrl')"></span>
+                        <label class="check"><input type="checkbox" name="RemoveImage" value="true" /> Remove current image</label>
+                    </div>
+                }
+            </div>
+            <div class="field full">
+                <label asp-for="Description" class="label">Description <span class="req">*</span></label>
+                <textarea asp-for="Description" class="textarea" rows="4" maxlength="2000" placeholder="What customers should know: teams or artists, gates, rules…"></textarea>
+                <span asp-validation-for="Description"></span>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. Schedule & location -->
+    <div class="form-section">
+        <h3><span class="num">2</span> Schedule &amp; location</h3>
+        <div class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">
+            <div class="field">
+                <label asp-for="Date" class="label">Date <span class="req">*</span></label>
+                <input asp-for="Date" type="date" class="input" />
+                <span asp-validation-for="Date"></span>
+            </div>
+            <div class="field">
+                <label class="label" for="StartTime">Start time <span class="req">*</span></label>
+                <input type="time" id="StartTime" name="StartTime" class="input" value="@(Model.StartTime?.ToString("hh\\:mm"))" />
+                <span asp-validation-for="StartTime"></span>
+            </div>
+            <div class="field">
+                <label class="label" for="EndTime">End time (optional)</label>
+                <input type="time" id="EndTime" name="EndTime" class="input" value="@(Model.EndTime?.ToString("hh\\:mm"))" />
+                <span asp-validation-for="EndTime"></span>
+            </div>
+            <div class="field">
+                <label asp-for="Venue" class="label">Venue <span class="req">*</span></label>
+                <input asp-for="Venue" class="input" maxlength="150" />
+                <span asp-validation-for="Venue"></span>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. Capacity & ticketing -->
+    <div class="form-section">
+        <h3><span class="num">3</span> Capacity &amp; ticketing</h3>
+        <div class="form-grid">
+            <div class="field">
+                <label asp-for="Capacity" class="label">Capacity (seats) <span class="req">*</span></label>
+                <input asp-for="Capacity" type="number" min="1" max="200000" class="input" />
+                <span class="hint">Ticket allocations below cannot exceed this.</span>
+                <span asp-validation-for="Capacity"></span>
+            </div>
+            <div class="field" style="justify-content:flex-end">
+                <span class="alloc">Allocated: <span class="mono" data-allocated>@allocated</span></span>
+            </div>
+        </div>
+
+        <div class="table-wrap mt-2">
+            <table class="cat-table" style="width:100%" data-category-rows>
+                <thead><tr><th style="width:22%">Category *</th><th>Description</th><th style="width:16%">Price (@cur) *</th><th style="width:14%">Quantity *</th><th style="width:44px"></th></tr></thead>
+                <tbody>
+                    @for (var i = 0; i < Model.Categories.Count; i++)
+                    {
+                        var c = Model.Categories[i];
+                        var held = c.Id != 0 ? Model.Held.GetValueOrDefault(c.Id) : 0;
+                        <tr data-cat-row>
+                            <td>
+                                <input type="hidden" name="Categories[@i].Id" value="@c.Id" />
+                                <input name="Categories[@i].Name" value="@c.Name" class="input" maxlength="50" placeholder="e.g. VIP" aria-label="Category name" />
+                                @if (held > 0) { <span class="hint"><span class="mono">@held</span> booked</span> }
+                            </td>
+                            <td><input name="Categories[@i].Description" value="@c.Description" class="input" maxlength="200" placeholder="Optional" aria-label="Description" /></td>
+                            <td><input name="Categories[@i].Price" value="@(c.Price?.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture))" type="number" min="0" step="1" class="input" aria-label="Price" /></td>
+                            <td><input name="Categories[@i].Quantity" value="@c.Quantity" type="number" min="@(held > 0 ? held : 1)" class="input" aria-label="Quantity" /></td>
+                            <td>
+                                @if (held > 0)
+                                {
+                                    <button type="button" class="btn btn-ghost btn-icon" disabled title="Has bookings — cannot be removed" aria-label="Cannot remove"><i data-lucide="lock"></i></button>
+                                }
+                                else
+                                {
+                                    <button type="button" class="btn btn-ghost btn-icon" data-remove-category title="Remove" aria-label="Remove category"><i data-lucide="trash-2"></i></button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm mt-1" data-add-category><i data-lucide="plus"></i> Add category</button>
+        <p class="hint mt-1 mb-0">Category names must be unique within the event. A category with bookings cannot be removed, and its quantity cannot go below the tickets already booked.</p>
+    </div>
+
+    <!-- 4. Publication -->
+    <div class="form-section">
+        <h3><span class="num">4</span> Publication</h3>
+        @if (published)
+        {
+            <p class="text-2 mb-0">This event is <strong>published</strong> and visible to customers. Saving keeps it published.
+                @if (hasBookings) { <span>It has active bookings, so it cannot go back to draft — cancel it instead if needed.</span> }</p>
+        }
+        else
+        {
+            <p class="text-2 mb-0"><strong>Save as draft</strong> keeps the event hidden. <strong>Publish</strong> makes it visible and open for booking (needs at least one ticket category).</p>
+        }
+    </div>
+
+    <div class="sticky-actions">
+        <a class="btn btn-ghost" href="@backUrl">Cancel</a>
+        <span class="spacer"></span>
+        @if (published)
+        {
+            if (!hasBookings)
+            {
+                <button type="submit" name="Intent" value="draft" class="btn btn-secondary"><i data-lucide="eye-off"></i> Unpublish to draft</button>
+            }
+            <button type="submit" name="Intent" value="publish" class="btn btn-primary"><i data-lucide="save"></i> Save changes</button>
+        }
+        else
+        {
+            <button type="submit" name="Intent" value="draft" class="btn btn-secondary"><i data-lucide="file-pen"></i> Save as draft</button>
+            <button type="submit" name="Intent" value="publish" class="btn btn-primary"><i data-lucide="send"></i> Publish</button>
+        }
+    </div>
+</form>
+
+<template id="categoryRowTemplate">
+    <tr data-cat-row>
+        <td><input type="hidden" name="Categories[0].Id" value="0" /><input name="Categories[0].Name" class="input" maxlength="50" placeholder="e.g. VIP" aria-label="Category name" /></td>
+        <td><input name="Categories[0].Description" class="input" maxlength="200" placeholder="Optional" aria-label="Description" /></td>
+        <td><input name="Categories[0].Price" type="number" min="0" step="1" class="input" aria-label="Price" /></td>
+        <td><input name="Categories[0].Quantity" type="number" min="1" class="input" aria-label="Quantity" /></td>
+        <td><button type="button" class="btn btn-ghost btn-icon" data-remove-category title="Remove" aria-label="Remove category"><i data-lucide="trash-2"></i></button></td>
+    </tr>
+</template>
+
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

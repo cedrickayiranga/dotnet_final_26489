@@ -1,0 +1,158 @@
+@model StaffFormViewModel
+@inject CurrentUser Me
+@{
+    var isNew = Model.Id == 0;
+    var self = !isNew && Model.Id == Me.Id;
+    ViewData["Title"] = isNew ? "Add staff member" : "Edit " + Model.FullName;
+    var formAction = isNew ? Url.Action("Create") : Url.Action("Edit", new { id = Model.Id });
+    var roleItems = new List<SelectListItem>
+    {
+        new("Staff (ticket office)", Roles.Staff, Model.Role == Roles.Staff),
+        new("Administrator", Roles.Administrator, Model.Role == Roles.Administrator)
+    };
+    var roleDefaults = Permissions.RoleDefaults;
+    var modules = Permissions.All.Where(p => p.Key != Permissions.BookTickets).GroupBy(p => p.Module).ToList();
+}
+<a class="back-link" asp-action="Index"><i data-lucide="arrow-left" class="ico-16"></i> All staff</a>
+<div class="page-header">
+    <div>
+        <div class="eyebrow">Staff</div>
+        <h1 class="page-title">@(isNew ? "Add a staff member" : "Edit " + Model.FullName)</h1>
+        <p class="subtitle">The role gives the default permissions; you can grant or deny single permissions for this person.</p>
+    </div>
+</div>
+
+@if (self)
+{
+    <div class="alert alert-info"><i data-lucide="info"></i><div class="alert-text">This is your own account. You can update your details, but not your role, status or permissions.</div></div>
+}
+
+<form action="@formAction" method="post" asp-antiforgery="true" class="card" novalidate data-dirty-watch>
+    <input type="hidden" asp-for="Id" />
+    <div class="form-section">
+        <div asp-validation-summary="ModelOnly"></div>
+        <h3><span class="num">1</span> Details</h3>
+        <div class="form-grid">
+            <div class="field">
+                <label asp-for="FullName" class="label">Full name <span class="req">*</span></label>
+                <input asp-for="FullName" class="input" autocomplete="off" />
+                <span asp-validation-for="FullName"></span>
+            </div>
+            <div class="field">
+                <label asp-for="Email" class="label">Email <span class="req">*</span></label>
+                <input asp-for="Email" class="input" autocomplete="off" />
+                <span asp-validation-for="Email"></span>
+            </div>
+            <div class="field">
+                <label asp-for="JobTitle" class="label">Job title <span class="req">*</span></label>
+                <input asp-for="JobTitle" class="input" placeholder="e.g. Ticket officer" />
+                <span asp-validation-for="JobTitle"></span>
+            </div>
+            <div class="field">
+                <label asp-for="Department" class="label"></label>
+                <input asp-for="Department" class="input" placeholder="e.g. Ticketing" />
+                <span asp-validation-for="Department"></span>
+            </div>
+            <div class="field">
+                <label asp-for="Phone" class="label"></label>
+                <input asp-for="Phone" class="input" />
+                <span asp-validation-for="Phone"></span>
+            </div>
+        </div>
+    </div>
+
+    <div class="form-section">
+        <h3><span class="num">2</span> Role &amp; status</h3>
+        <div class="form-grid">
+            <div class="field">
+                <label asp-for="Role" class="label">Role <span class="req">*</span></label>
+                @if (self)
+                {
+                    <input type="hidden" name="Role" value="@Model.Role" />
+                    <input class="input" value="@Model.Role" readonly aria-label="Role" />
+                }
+                else
+                {
+                    <select asp-for="Role" asp-items="roleItems" class="select"></select>
+                }
+                <span asp-validation-for="Role"></span>
+            </div>
+        </div>
+        <div class="toggle-row" style="border-bottom:0">
+            <div><span class="t-label">Account active</span><span class="hint">Inactive accounts cannot sign in.</span></div>
+            @if (self)
+            {
+                <input type="hidden" name="IsActive" value="true" />
+                <span class="badge has-dot tone-success">Active</span>
+            }
+            else
+            {
+                <span class="toggle"><input type="checkbox" name="IsActive" value="true" checked="@Model.IsActive" aria-label="Account active" /><span class="track"></span></span>
+            }
+        </div>
+    </div>
+
+    <div class="form-section">
+        <h3><span class="num">3</span> @(isNew ? "Password" : "Reset password")</h3>
+        <div class="form-grid">
+            <div class="field">
+                <label asp-for="Password" class="label">@(isNew ? "Password" : "New password") @if (isNew) { <span class="req">*</span> }</label>
+                <div class="password-wrap">
+                    <input asp-for="Password" class="input" autocomplete="new-password" />
+                    <button type="button" class="password-toggle" data-password-toggle aria-label="Show password"><i data-lucide="eye"></i></button>
+                </div>
+                <span class="hint">@(isNew ? "Give this to the staff member; they can change it under My profile." : "Leave empty to keep the current password.")</span>
+                <span asp-validation-for="Password"></span>
+            </div>
+            <div class="field">
+                <label asp-for="ConfirmPassword" class="label"></label>
+                <input asp-for="ConfirmPassword" class="input" autocomplete="new-password" />
+                <span asp-validation-for="ConfirmPassword"></span>
+            </div>
+        </div>
+    </div>
+
+    <div class="form-section">
+        <h3><span class="num">4</span> Permissions</h3>
+        <p class="hint">“From role” follows the role defaults (✓ = included). Choose Grant or Deny to override for this person only.</p>
+        <div class="perm-grid">
+            @foreach (var g in modules)
+            {
+                <div class="perm-group">
+                    <div class="section-label">@g.Key</div>
+                    @foreach (var p in g)
+                    {
+                        var current = Model.Overrides.GetValueOrDefault(p.Key) ?? "";
+                        var inStaff = roleDefaults[Roles.Staff].Contains(p.Key);
+                        var inAdmin = roleDefaults[Roles.Administrator].Contains(p.Key);
+                        var items = new List<SelectListItem>
+                        {
+                            new("From role", "", current == ""),
+                            new("Grant", "grant", current == "grant"),
+                            new("Deny", "deny", current == "deny")
+                        };
+                        <div class="override-row">
+                            <div>@p.Label<div class="small muted">Staff @(inStaff ? "✓" : "–") · Admin @(inAdmin ? "✓" : "–")</div></div>
+                            @if (self)
+                            {
+                                <span class="small muted">Locked</span>
+                            }
+                            else
+                            {
+                                <select name="Overrides[@p.Key]" asp-items="items" class="select" aria-label="@p.Label"></select>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="sticky-actions">
+        <a class="btn btn-ghost" asp-action="Index">Cancel</a>
+        <span class="spacer"></span>
+        <button type="submit" class="btn btn-primary"><i data-lucide="save"></i> @(isNew ? "Create account" : "Save changes")</button>
+    </div>
+</form>
+
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

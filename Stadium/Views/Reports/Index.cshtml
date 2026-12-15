@@ -1,0 +1,151 @@
+@model ReportViewModel
+@inject SettingsService Settings
+@{
+    ViewData["Title"] = "Reports";
+    var cur = Settings.Get("Currency", "RWF");
+    ViewData["Currency"] = cur;
+    var statuses = Html.GetEnumSelectList<BookingStatus>();
+    var ranges = new[] { ("7", "7 days"), ("30", "30 days"), ("90", "90 days"), ("year", "This year"), ("custom", "Custom") };
+    var csvUrl = Url.Action("ExportCsv", new { range = Model.Range, from = Model.From?.ToString("yyyy-MM-dd"), to = Model.To?.ToString("yyyy-MM-dd"), eventId = Model.EventId, status = Model.Status });
+    var periodStart = Model.Range switch
+    {
+        "7" => DateTime.Today.AddDays(-6), "90" => DateTime.Today.AddDays(-89),
+        "year" => new DateTime(DateTime.Today.Year, 1, 1), "custom" => Model.From ?? DateTime.Today.AddDays(-29),
+        _ => DateTime.Today.AddDays(-29)
+    };
+    var periodEnd = Model.Range == "custom" ? (Model.To ?? DateTime.Today) : DateTime.Today;
+    var weekly = (periodEnd - periodStart).Days + 1 > 62;
+    var eventName = Model.EventId.HasValue ? Model.Events?.FirstOrDefault(i => i.Value == Model.EventId.ToString())?.Text : null;
+}
+<div class="page-header">
+    <div>
+        <div class="eyebrow">Reports</div>
+        <h1 class="page-title">Sales &amp; booking report</h1>
+        <p class="subtitle">@Settings.Get("StadiumName", "Stadium") &middot; @Model.RangeSummary@(eventName != null ? " · " + eventName : "")@(Model.Status.HasValue ? " · " + Model.Status.Value.DisplayName() : "") &middot; printed <span class="mono">@DateTime.Now.ToString("dd MMM yyyy HH:mm")</span></p>
+    </div>
+    <div class="page-actions no-print">
+        <a class="btn btn-secondary" href="@csvUrl"><i data-lucide="file-spreadsheet"></i> Export CSV</a>
+        <button type="button" class="btn btn-primary" onclick="window.print()"><i data-lucide="printer"></i> Print</button>
+    </div>
+</div>
+
+<form asp-action="Index" method="get" class="card mb-2 no-print">
+    <div class="card-body filter-bar">
+        <div class="field">
+            <span class="label">Period</span>
+            <div class="seg" role="radiogroup" aria-label="Period">
+                @foreach (var (key, label) in ranges)
+                {
+                    <a class="@(Model.Range == key ? "active" : "")" asp-action="Index" asp-route-range="@key" asp-route-eventId="@Model.EventId" asp-route-status="@Model.Status">@label</a>
+                }
+            </div>
+        </div>
+        <input type="hidden" name="range" value="@Model.Range" />
+        <div class="field"><label class="label" for="from">From</label><input id="from" name="from" type="date" class="input" value="@(Model.From?.ToString("yyyy-MM-dd"))" onchange="this.form.range.value='custom'" /></div>
+        <div class="field"><label class="label" for="to">To</label><input id="to" name="to" type="date" class="input" value="@(Model.To?.ToString("yyyy-MM-dd"))" onchange="this.form.range.value='custom'" /></div>
+        <div class="field" style="min-width:200px">
+            <label class="label" for="eventId">Event</label>
+            <select id="eventId" name="eventId" asp-items="Model.Events" class="select"><option value="">All events</option></select>
+        </div>
+        <div class="field">
+            <label class="label" for="Status">Booking status</label>
+            <select asp-for="Status" asp-items="statuses" class="select"><option value="">All</option></select>
+        </div>
+        <div class="row" style="align-self:flex-end">
+            <button type="submit" class="btn btn-primary"><i data-lucide="filter"></i> Apply</button>
+        </div>
+    </div>
+    <div class="card-foot">Changing From/To switches to a custom period. The period filters bookings by booking date and events by event date.</div>
+</form>
+
+<div class="grid grid-5 mb-2">
+    <partial name="_StatCard" model='new StatCardModel { Label = "Bookings", Value = Model.BookingCount.ToString(), Icon = "receipt", Tone = "accent", Hint = "Made in the period" }' />
+    <partial name="_StatCard" model='new StatCardModel { Label = "Tickets sold", Value = Model.TicketsSold.ToString(), Icon = "ticket-check", Tone = "success", Hint = "Paid bookings" }' />
+    <partial name="_StatCard" model='new StatCardModel { Label = "Revenue", Value = UiHelpers.Money(Model.Revenue, cur), Icon = "banknote", Tone = "success", Hint = "Paid only" }' />
+    <partial name="_StatCard" model='new StatCardModel { Label = "Pending payment", Value = UiHelpers.Money(Model.Pending, cur), Icon = "hourglass", Tone = "warning", Hint = "Not counted as revenue" }' />
+    <partial name="_StatCard" model='new StatCardModel { Label = "Cancelled", Value = Model.Cancelled.ToString(), Icon = "x-circle", Tone = "danger", Hint = "Avg ticket " + UiHelpers.Money(Model.AverageTicket, cur) }' />
+</div>
+
+<div class="grid grid-2 mb-2">
+    <div class="card">
+        <div class="card-head"><span class="icon-tile tone-info"><i data-lucide="trending-up"></i></span><h2 class="card-title">Revenue over time</h2></div>
+        <div class="card-body"><partial name="_LineChart" model="Model.RevenueByDay" /><div class="kpi-def">Paid bookings by payment date, @(weekly ? "grouped by week" : "per day").</div></div>
+    </div>
+    <div class="card">
+        <div class="card-head"><span class="icon-tile tone-success"><i data-lucide="bar-chart-3"></i></span><h2 class="card-title">Tickets sold by event</h2></div>
+        <div class="card-body"><partial name="_BarChart" model="Model.SalesByEvent" /><div class="kpi-def">Paid tickets from bookings made in the period.</div></div>
+    </div>
+</div>
+
+<div class="card mb-2">
+    <div class="card-head bordered"><span class="icon-tile"><i data-lucide="calendar"></i></span><h2 class="card-title">Event report &middot; events taking place in the period</h2></div>
+    @if (!Model.EventRows.Any())
+    {
+        <div class="empty"><div class="empty-title">No events in this period</div></div>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="data stack-sm">
+                <thead><tr><th>Event</th><th>Date</th><th>Status</th><th class="right">Capacity</th><th class="right">Sold</th><th class="right">Pending</th><th class="right">Left</th><th class="right">Revenue</th></tr></thead>
+                <tbody>
+                    @foreach (var r in Model.EventRows)
+                    {
+                        <tr>
+                            <td data-label="Event" class="cell-strong"><a asp-controller="Events" asp-action="Details" asp-route-id="@r.Event.Id">@r.Event.Name</a></td>
+                            <td data-label="Date" class="mono nowrap">@r.Event.StartAt.ToString("dd MMM yyyy")</td>
+                            <td data-label="Status"><partial name="_EventStatus" model="r.Event.Status" /></td>
+                            <td data-label="Capacity" class="right mono">@r.Event.Capacity.ToString("N0")</td>
+                            <td data-label="Sold" class="right mono">@r.Sold.ToString("N0")</td>
+                            <td data-label="Pending" class="right mono">@((r.Held - r.Sold).ToString("N0"))</td>
+                            <td data-label="Left" class="right mono">@r.Remaining.ToString("N0")</td>
+                            <td data-label="Revenue" class="right money">@UiHelpers.Money(r.Revenue, cur)</td>
+                        </tr>
+                    }
+                </tbody>
+                <tfoot>
+                    <tr>
+                        <td colspan="3" class="cell-strong">Total</td>
+                        <td class="right mono">@Model.EventRows.Sum(r => r.Event.Capacity).ToString("N0")</td>
+                        <td class="right mono">@Model.EventRows.Sum(r => r.Sold).ToString("N0")</td>
+                        <td class="right mono">@Model.EventRows.Sum(r => r.Held - r.Sold).ToString("N0")</td>
+                        <td class="right mono">@Model.EventRows.Sum(r => r.Remaining).ToString("N0")</td>
+                        <td class="right money cell-strong">@UiHelpers.Money(Model.EventRows.Sum(r => r.Revenue), cur)</td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    }
+</div>
+
+<div class="card">
+    <div class="card-head bordered"><span class="icon-tile tone-info"><i data-lucide="receipt"></i></span><h2 class="card-title">Booking report &middot; @Model.BookingCount booking(s)</h2></div>
+    @if (!Model.Bookings.Any())
+    {
+        <div class="empty"><div class="empty-title">No bookings match these filters</div></div>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="data stack-sm" id="reportTable" data-table data-page-size="25">
+                <thead><tr><th data-sort>Reference</th><th data-sort>Booked</th><th data-sort>Customer</th><th data-sort>Event</th><th>Tickets</th><th class="right" data-sort>Total</th><th data-sort>Status</th><th>Payment</th></tr></thead>
+                <tbody>
+                    @foreach (var b in Model.Bookings)
+                    {
+                        <tr data-row>
+                            <td data-label="Reference"><a asp-controller="Bookings" asp-action="Details" asp-route-id="@b.Id"><code>@b.Reference</code></a></td>
+                            <td data-label="Booked" class="mono nowrap small" data-value="@b.CreatedAt.ToString("yyyyMMddHHmm")">@b.CreatedAt.ToString("dd MMM yyyy HH:mm")</td>
+                            <td data-label="Customer">@(b.Customer!.FullName)</td>
+                            <td data-label="Event">@(b.Event!.Name)</td>
+                            <td data-label="Tickets">@b.Quantity × @(b.TicketCategory!.Name)</td>
+                            <td data-label="Total" class="right money" data-value="@b.Total">@UiHelpers.Money(b.Total, cur)</td>
+                            <td data-label="Status"><partial name="_BookingStatus" model="b.Status" /></td>
+                            <td data-label="Payment" class="small">@(b.PaymentMethod?.DisplayName() ?? "-")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    <div class="card-foot">Definitions: tickets sold and revenue count <strong>paid</strong> bookings only. Pending payment is reserved but not revenue. Cancelled and expired bookings release their tickets.</div>
+</div>

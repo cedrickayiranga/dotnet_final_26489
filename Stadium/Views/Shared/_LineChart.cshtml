@@ -1,0 +1,47 @@
+@model List<ChartSlice>
+@*
+    Hand-drawn SVG line chart of Amount (money) per label.
+    ViewData["Currency"] = "RWF"
+*@
+@{
+    var cur = ViewData["Currency"] as string ?? "RWF";
+    const int width = 600, height = 230, top = 24, bottom = 30, left = 14, right = 14;
+    var max = Model.Count == 0 ? 1m : Math.Max(1m, Model.Max(s => s.Amount));
+    var plotH = height - top - bottom;
+    var plotW = width - left - right;
+    var step = Model.Count > 1 ? plotW / (double)(Model.Count - 1) : 0;
+    var labelEvery = Math.Max(1, (int)Math.Ceiling(Model.Count / 8.0));
+    var pts = Model.Select((s, i) => (X: left + step * i, Y: top + plotH - (double)(s.Amount / max) * plotH, S: s)).ToList();
+    var line = string.Join(" ", pts.Select(p => $"{p.X:0.#},{p.Y:0.#}"));
+    var area = pts.Any() ? $"{left},{top + plotH} {line} {pts[^1].X:0.#},{top + plotH}" : "";
+}
+@if (Model.Sum(s => s.Amount) == 0)
+{
+    <div class="empty">
+        <i data-lucide="line-chart"></i>
+        <div class="empty-title">No paid revenue in this period</div>
+        <div class="empty-hint">Revenue appears when bookings are marked as paid.</div>
+    </div>
+}
+else
+{
+    <svg class="chart" viewBox="0 0 @width @height" role="img" aria-label="Revenue over time">
+        @for (var g = 0; g <= 4; g++)
+        {
+            var y = top + plotH * g / 4.0;
+            <line class="grid-line" x1="0" x2="@width" y1="@y.ToString("0.#")" y2="@y.ToString("0.#")" />
+        }
+        <text class="bar-label" x="@left" y="14">@UiHelpers.Money(max, cur)</text>
+        <polygon class="area" points="@area" />
+        <polyline class="line" points="@line" />
+        @for (var i = 0; i < pts.Count; i++)
+        {
+            var p = pts[i];
+            <circle class="pt" cx="@p.X.ToString("0.#")" cy="@p.Y.ToString("0.#")" r="3.5"><title>@p.S.Label: @UiHelpers.Money(p.S.Amount, cur)</title></circle>
+            if (i % labelEvery == 0 || i == pts.Count - 1)
+            {
+                @:<text class="bar-label" x="@p.X.ToString("0.#")" y="@(height - 8)" text-anchor="middle">@p.S.Label</text>
+            }
+        }
+    </svg>
+}

@@ -1,0 +1,54 @@
+@model MyBookingsViewModel
+@inject SettingsService Settings
+@{
+    ViewData["Title"] = "My bookings";
+    var cur = Settings.Get("Currency", "RWF");
+    var list = Model.Tab == "past" ? Model.Past : Model.Current;
+}
+<div class="page-header">
+    <div>
+        <div class="eyebrow">My account</div>
+        <h1 class="page-title">My bookings</h1>
+        <p class="subtitle">Your booking references, statuses and history.</p>
+    </div>
+    <div class="page-actions"><a class="btn btn-primary" asp-controller="Events" asp-action="Catalogue"><i data-lucide="calendar-search"></i> Browse events</a></div>
+</div>
+
+<div class="chips mb-2" role="tablist">
+    <a class="chip @(Model.Tab == "current" ? "active" : "")" asp-action="Mine" asp-route-tab="current" role="tab" aria-selected="@(Model.Tab == "current" ? "true" : "false")">Current <span class="mono">@Model.Current.Count</span></a>
+    <a class="chip @(Model.Tab == "past" ? "active" : "")" asp-action="Mine" asp-route-tab="past" role="tab" aria-selected="@(Model.Tab == "past" ? "true" : "false")">Past &amp; cancelled <span class="mono">@Model.Past.Count</span></a>
+</div>
+
+<div class="card">
+    @if (!list.Any())
+    {
+        <div class="empty">
+            <i data-lucide="ticket"></i>
+            <div class="empty-title">@(Model.Tab == "past" ? "No past bookings" : "No current bookings")</div>
+            <div class="empty-hint"><a asp-controller="Events" asp-action="Catalogue">Browse events</a> to book your next tickets.</div>
+        </div>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="data stack-sm" id="myTable" data-table>
+                <thead><tr><th data-sort>Reference</th><th data-sort>Event</th><th data-sort>Date</th><th>Tickets</th><th class="right">Total</th><th data-sort>Status</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var b in list)
+                    {
+                        <tr data-row>
+                            <td data-label="Reference"><code>@b.Reference</code></td>
+                            <td data-label="Event" class="cell-strong">@(b.Event!.Name)</td>
+                            <td data-label="Date" class="mono nowrap" data-value="@b.Event.StartAt.ToString("yyyyMMddHHmm")">@b.Event.StartAt.ToString("dd MMM yyyy HH:mm")</td>
+                            <td data-label="Tickets">@b.Quantity × @(b.TicketCategory!.Name)</td>
+                            <td data-label="Total" class="right money">@UiHelpers.Money(b.Total, cur)</td>
+                            <td data-label="Status"><partial name="_BookingStatus" model="b.Status" /></td>
+                            <td class="actions"><a class="btn btn-secondary btn-sm" asp-action="Details" asp-route-id="@b.Id">View</a></td>
+                        </tr>
+                    }
+                    <tr data-empty hidden><td colspan="7"><div class="empty"><div class="empty-title">No bookings</div></div></td></tr>
+                </tbody>
+            </table>
+        </div>
+    }
+</div>

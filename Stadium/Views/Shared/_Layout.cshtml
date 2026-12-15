@@ -1,0 +1,192 @@
+@inject Stadium.Data.AppDbContext Db
+@inject CurrentUser Me
+@inject SettingsService Settings
+@using Microsoft.EntityFrameworkCore
+@{
+    // ===== Admin / staff portal shell =====
+    var user = Me.User;
+    var unread = await Db.Notifications.CountAsync(n => n.UserId == Me.Id && !n.IsRead);
+    var pendingPayments = Me.Has(Permissions.ManageBookings)
+        ? await Db.Bookings.CountAsync(b => b.Status == BookingStatus.PendingPayment)
+        : 0;
+    var ctrl = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
+    var act = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
+
+    var sections = new List<(string Section, List<(string Href, string Icon, string Label, bool Active, int Badge)> Items)>();
+    var overview = new List<(string, string, string, bool, int)>
+    {
+        (Url.Action("Dashboard", "Home")!, "layout-dashboard", "Dashboard", ctrl == "Home", 0)
+    };
+    sections.Add(("Overview", overview));
+
+    var ops = new List<(string, string, string, bool, int)>();
+    if (Me.Has(Permissions.ViewEvents))
+    {
+        ops.Add((Url.Action("Index", "Events")!, "calendar-days", "Events", ctrl == "Events" && act != "Categories", 0));
+        ops.Add((Url.Action("Categories", "Events")!, "tags", "Ticket Categories", ctrl == "Events" && act == "Categories", 0));
+    }
+    if (Me.Has(Permissions.ManageBookings))
+    {
+        ops.Add((Url.Action("Index", "Bookings")!, "ticket", "Bookings", ctrl == "Bookings" && act != "New", pendingPayments));
+        ops.Add((Url.Action("New", "Bookings")!, "plus-circle", "New Booking", ctrl == "Bookings" && act == "New", 0));
+    }
+    if (Me.Has(Permissions.ManageCustomers))
+        ops.Add((Url.Action("Index", "Customers")!, "users", "Customers", ctrl == "Customers", 0));
+    if (ops.Any()) sections.Add(("Operations", ops));
+
+    var mgmt = new List<(string, string, string, bool, int)>();
+    if (Me.Has(Permissions.ViewReports))
+        mgmt.Add((Url.Action("Index", "Reports")!, "bar-chart-3", "Reports", ctrl == "Reports" && act != "Activity", 0));
+    if (Me.Has(Permissions.ManageStaff))
+        mgmt.Add((Url.Action("Index", "Staff")!, "id-card", "Staff", ctrl == "Staff", 0));
+    if (Me.Has(Permissions.ViewAuditLog))
+        mgmt.Add((Url.Action("Activity", "Reports")!, "history", "Audit Log", ctrl == "Reports" && act == "Activity", 0));
+    if (Me.Has(Permissions.ManageSettings))
+        mgmt.Add((Url.Action("Index", "AppManagement")!, "settings", "Settings", ctrl == "AppManagement", 0));
+    if (mgmt.Any()) sections.Add(("Management", mgmt));
+
+    var logo = Settings.Get("LogoImage");
+    var compact = Settings.Get("Density") == "compact";
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <partial name="_Head" />
+</head>
+<body class="@(compact ? "density-compact" : "")">
+    <div class="shell" id="shell">
+        <a class="skip-link" href="#main">Skip to content</a>
+        <div class="drawer-overlay" data-drawer-close></div>
+
+        <aside class="sidebar" id="sidebar" aria-label="Main navigation">
+            <div class="sidebar-bg"><span class="blob blob-1"></span><span class="blob blob-2"></span></div>
+            <div class="sidebar-top">
+                <a class="logo" asp-controller="Home" asp-action="Dashboard">
+                    @if (!string.IsNullOrEmpty(logo))
+                    {
+                        <span class="logo-mark" style="background:#fff url('@logo') center/cover"></span>
+                    }
+                    else
+                    {
+                        <span class="logo-mark"><i data-lucide="trophy"></i></span>
+                    }
+                    <span class="logo-text when-open">@Settings.Get("StadiumName", "Stadium")<small>Management System</small></span>
+                </a>
+                <button type="button" class="drawer-x" data-drawer-close aria-label="Close menu"><i data-lucide="x"></i></button>
+            </div>
+
+            <div class="user-card when-open">
+                <div class="uc-org">@(user?.FullName)</div>
+                <div class="uc-role">@Me.Role @(user?.JobTitle != null ? "· " + user.JobTitle : "")</div>
+            </div>
+
+            <nav class="nav" style="overflow-y:auto">
+                @foreach (var navSec in sections)
+                {
+                    <div class="nav-section when-open">@navSec.Section</div>
+                    foreach (var item in navSec.Items)
+                    {
+                        <a class="nav-item @(item.Active ? "active" : "")" href="@item.Href" aria-current="@(item.Active ? "page" : null)">
+                            <span class="nav-icon"><i data-lucide="@item.Icon"></i></span>
+                            <span class="nav-label when-open">@item.Label</span>
+                            @if (item.Badge > 0)
+                            {
+                                <span class="nav-badge when-open" title="Waiting for payment">@item.Badge</span>
+                            }
+                        </a>
+                    }
+                }
+            </nav>
+
+            <div class="nav nav-bottom">
+                <a class="nav-item" asp-controller="Events" asp-action="Catalogue" target="_blank" rel="noopener">
+                    <span class="nav-icon"><i data-lucide="external-link"></i></span>
+                    <span class="nav-label when-open">Public site</span>
+                </a>
+                <a class="nav-item @(ctrl == "Account" ? "active" : "")" asp-controller="Account" asp-action="Settings">
+                    <span class="nav-icon"><i data-lucide="user-cog"></i></span>
+                    <span class="nav-label when-open">My profile</span>
+                </a>
+                <form asp-controller="Account" asp-action="Logout" method="post">
+                    <button type="submit" class="nav-item logout">
+                        <span class="nav-icon"><i data-lucide="log-out"></i></span>
+                        <span class="nav-label when-open">Sign out</span>
+                    </button>
+                </form>
+            </div>
+        </aside>
+
+        <div class="main-col">
+            <span class="bg-blob b1" aria-hidden="true"></span>
+            <span class="bg-blob b2" aria-hidden="true"></span>
+
+            <header class="topbar">
+                <div class="accent-line"></div>
+                <div class="topbar-row">
+                    <button type="button" class="icon-btn menu-btn" data-drawer-open aria-label="Open menu"><i data-lucide="menu"></i></button>
+                    <nav class="breadcrumb" aria-label="Breadcrumb">
+                        @Settings.Get("StadiumName", "Stadium")<span class="sep">/</span><strong>@ViewData["Title"]</strong>
+                    </nav>
+
+                    @if (Me.Has(Permissions.ManageBookings))
+                    {
+                        <form class="search" asp-controller="Bookings" asp-action="Index" method="get" role="search">
+                            <i data-lucide="search"></i>
+                            <input type="search" name="Search" placeholder="Booking reference or customer…" aria-label="Search bookings" />
+                        </form>
+                    }
+                    else
+                    {
+                        <span style="margin-left:auto"></span>
+                    }
+
+                    <div class="topbar-right">
+                        <a class="icon-btn" asp-controller="Notifications" asp-action="Index" aria-label="Notifications">
+                            <i data-lucide="bell"></i>
+                            @if (unread > 0)
+                            {
+                                <span class="count-badge">@(unread > 99 ? "99+" : unread.ToString())</span>
+                            }
+                        </a>
+                        <span class="vdivider"></span>
+                        <div class="user-menu">
+                            <button type="button" class="user-btn" data-usermenu aria-haspopup="true" aria-expanded="false">
+                                <span class="avatar">@(UiHelpers.Initials(user?.FullName))</span>
+                                <span class="user-meta">
+                                    <span class="user-name">@(user?.FullName)</span>
+                                    <span class="role-chip">@Me.Role</span>
+                                </span>
+                                <i data-lucide="chevron-down" class="ico-16"></i>
+                            </button>
+                            <div class="user-drop" hidden>
+                                <a asp-controller="Account" asp-action="Settings"><i data-lucide="user-cog" class="ico-16"></i> My profile</a>
+                                <a asp-controller="Notifications" asp-action="Index"><i data-lucide="bell" class="ico-16"></i> Notifications</a>
+                                <form asp-controller="Account" asp-action="Logout" method="post">
+                                    <button type="submit" class="danger"><i data-lucide="log-out" class="ico-16"></i> Sign out</button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </header>
+
+            <main id="main" class="content" tabindex="-1">
+                <div class="content-inner page-enter">
+                    @if (TempData["Error"] != null)
+                    {
+                        <div class="alert alert-error" role="alert">
+                            <i data-lucide="alert-triangle"></i>
+                            <div class="alert-text">@TempData["Error"]</div>
+                        </div>
+                    }
+                    @RenderBody()
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <partial name="_Overlays" />
+    <partial name="_Scripts" />
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

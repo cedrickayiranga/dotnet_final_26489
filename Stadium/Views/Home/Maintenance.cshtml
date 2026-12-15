@@ -1,0 +1,13 @@
+@inject SettingsService Settings
+@{
+    ViewData["Title"] = "Maintenance";
+    Layout = "_PublicLayout";
+}
+<div class="status-page page-enter">
+    <div class="card status-card">
+        <span class="icon-tile tone-warning"><i data-lucide="wrench"></i></span>
+        <h1>We'll be back soon</h1>
+        <p>@Settings.Get("StadiumName", "The stadium") booking system is under maintenance. Please try again later or contact the ticket office on <span class="mono">@Settings.Get("SupportPhone", "-")</span>.</p>
+        <a class="btn btn-secondary" asp-controller="Account" asp-action="Login"><i data-lucide="log-in"></i> Staff sign in</a>
+    </div>
+</div>

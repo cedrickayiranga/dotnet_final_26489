@@ -1,0 +1,114 @@
+@model Booking
+@inject SettingsService Settings
+@inject CurrentUser Me
+@{
+    ViewData["Title"] = "Booking " + Model.Reference;
+    var cur = Settings.Get("Currency", "RWF");
+    var e = Model.Event!;
+    var allowDemo = ViewBag.AllowDemo as bool? ?? false;
+    // Decorative pattern derived from the reference (not a scannable code)
+    var seed = Model.Reference.Aggregate(17, (h, c) => h * 31 + c);
+    var rnd = new Random(seed);
+}
+<div style="max-width:860px;margin:0 auto">
+    <div class="steps no-print" aria-label="Booking steps">
+        <span class="s done"><span class="n">1</span> Choose tickets</span><span class="sep">—</span>
+        <span class="s done"><span class="n">2</span> Review</span><span class="sep">—</span>
+        <span class="s current"><span class="n">3</span> Confirmation</span>
+    </div>
+
+    <div class="page-header">
+        <div>
+            <div class="eyebrow">@(Model.Status == BookingStatus.Paid ? "Tickets confirmed" : "Booking received")</div>
+            <h1 class="page-title">@(Model.Status == BookingStatus.Paid ? "You're going!" : "Booking created")</h1>
+            <p class="subtitle">
+                @if (Model.Status == BookingStatus.PendingPayment)
+                {
+                    <span>Pay before <strong class="mono">@(Model.ExpiresAt?.ToString("dd MMM yyyy HH:mm"))</strong> at the ticket office or by mobile money, quoting your reference.</span>
+                }
+                else if (Model.Status == BookingStatus.Paid)
+                {
+                    <span>Payment recorded. Show this confirmation or your reference at the gate.</span>
+                }
+                else
+                {
+                    <span>This booking is @Model.Status.DisplayName().ToLower().</span>
+                }
+            </p>
+        </div>
+        <div class="page-actions no-print">
+            <button type="button" class="btn btn-secondary" onclick="window.print()"><i data-lucide="printer"></i> Print</button>
+            <a class="btn btn-secondary" asp-action="Details" asp-route-id="@Model.Id"><i data-lucide="file-text"></i> Booking details</a>
+        </div>
+    </div>
+
+    <div class="ticket">
+        <div class="ticket-main">
+            <div class="row-between">
+                <span class="eyebrow" style="margin:0">@ViewBag.StadiumName</span>
+                <partial name="_BookingStatus" model="Model.Status" />
+            </div>
+            <h2>@e.Name</h2>
+            <div class="field-tiles">
+                <div class="field-tile"><span class="label">Date</span><span class="value mono">@e.StartAt.ToString("ddd dd MMM yyyy")</span></div>
+                <div class="field-tile"><span class="label">Time</span><span class="value mono">@e.StartAt.ToString("HH:mm")</span></div>
+                <div class="field-tile"><span class="label">Venue</span><span class="value">@e.Venue</span></div>
+                <div class="field-tile"><span class="label">Category</span><span class="value">@(Model.TicketCategory!.Name)</span></div>
+                <div class="field-tile"><span class="label">Tickets</span><span class="value mono">@Model.Quantity</span></div>
+                <div class="field-tile"><span class="label">Total</span><span class="value money">@UiHelpers.Money(Model.Total, cur)</span></div>
+                <div class="field-tile"><span class="label">Customer</span><span class="value">@(Model.Customer!.FullName)</span></div>
+                <div class="field-tile"><span class="label">Booked</span><span class="value mono">@Model.CreatedAt.ToString("dd MMM yyyy HH:mm")</span></div>
+                <div class="field-tile"><span class="label">Channel</span><span class="value">@Model.Channel.DisplayName()</span></div>
+            </div>
+            @if (Model.PaymentMethod.HasValue)
+            {
+                <p class="small text-2 mt-2 mb-0">Paid by @Model.PaymentMethod.Value.DisplayName() on <span class="mono">@(Model.PaidAt?.ToString("dd MMM yyyy HH:mm"))</span>
+                    @if (Model.PaymentMethod == PaymentMethod.Demo) { <span class="badge tone-warning">Demonstration — no real money</span> }</p>
+            }
+        </div>
+        <div class="ticket-stub">
+            <span class="lbl">Booking reference</span>
+            <span class="ref">@Model.Reference</span>
+            <span class="ticket-code" aria-hidden="true">
+                @for (var i = 0; i < 81; i++)
+                {
+                    <i class="@(rnd.Next(2) == 1 ? "on" : "")"></i>
+                }
+            </span>
+            <span class="lbl">@Model.Quantity × @Model.TicketCategory.Name</span>
+        </div>
+    </div>
+
+    @if (Model.Status == BookingStatus.PendingPayment)
+    {
+        <div class="card mt-3 no-print">
+            <div class="card-head"><span class="icon-tile tone-warning"><i data-lucide="wallet"></i></span><h2 class="card-title">How to pay</h2></div>
+            <div class="card-body">
+                <ul class="mb-0" style="padding-left:18px">
+                    <li>At the ticket office (cash or card) — quote <strong class="mono">@Model.Reference</strong>.</li>
+                    <li>By mobile money — the ticket office records the payment; call <span class="mono">@ViewBag.Support</span>.</li>
+                </ul>
+                @if (allowDemo)
+                {
+                    <form asp-action="DemoPay" asp-route-id="@Model.Id" method="post" class="mt-2"
+                          data-confirm="Record a demonstration payment for @Model.Reference? No real money is charged." data-confirm-title="Demonstration payment" data-confirm-ok="Confirm demo payment" data-confirm-reversible>
+                        <button type="submit" class="btn btn-secondary"><i data-lucide="flask-conical"></i> Demonstration payment (no real money)</button>
+                    </form>
+                }
+            </div>
+        </div>
+    }
+
+    <div class="row wrap mt-3 no-print">
+        @if (Me.IsCustomer)
+        {
+            <a class="btn btn-primary" asp-action="Mine"><i data-lucide="ticket"></i> My bookings</a>
+            <a class="btn btn-ghost" asp-controller="Events" asp-action="Catalogue">Browse more events</a>
+        }
+        else
+        {
+            <a class="btn btn-primary" asp-action="New"><i data-lucide="plus-circle"></i> New booking</a>
+            <a class="btn btn-ghost" asp-action="Index">All bookings</a>
+        }
+    </div>
+</div>

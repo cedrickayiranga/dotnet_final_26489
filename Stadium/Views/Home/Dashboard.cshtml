@@ -1,0 +1,141 @@
+@model DashboardViewModel
+@inject CurrentUser Me
+@inject SettingsService Settings
+@{
+    ViewData["Title"] = "Dashboard";
+    var cur = Settings.Get("Currency", "RWF");
+    var firstName = (Me.User?.FullName ?? "").Split(' ')[0];
+    ViewData["Currency"] = cur;
+}
+<div class="page-header">
+    <div>
+        <div class="eyebrow">@DateTime.Now.ToString("dddd dd MMMM yyyy")</div>
+        <h1 class="page-title">Welcome, @firstName</h1>
+        <p class="subtitle">Events, ticket sales and bookings at a glance.</p>
+    </div>
+    <div class="page-actions">
+        @if (Me.Has(Permissions.ManageBookings))
+        {
+            <a class="btn btn-secondary" asp-controller="Bookings" asp-action="New"><i data-lucide="plus-circle"></i> New booking</a>
+        }
+        @if (Me.Has(Permissions.ManageEvents))
+        {
+            <a class="btn btn-primary" asp-controller="Events" asp-action="Create"><i data-lucide="calendar-plus"></i> New event</a>
+        }
+    </div>
+</div>
+
+<div class="grid @(Model.ShowRevenue ? "grid-5" : "grid-4") stagger mb-2">
+    <partial name="_StatCard" model='new StatCardModel { Label = "Total events", Value = Model.TotalEvents.ToString(), Icon = "calendar", Tone = "accent", Hint = "Excludes cancelled", Href = Url.Action("Index", "Events") }' />
+    <partial name="_StatCard" model='new StatCardModel { Label = "Upcoming", Value = Model.UpcomingEvents.ToString(), Icon = "calendar-clock", Tone = "info", Hint = "Published, not started", Href = Url.Action("Index", "Events", new { Status = "Published" }) }' />
+    <partial name="_StatCard" model='new StatCardModel { Label = "Tickets sold", Value = Model.TicketsSold.ToString(), Icon = "ticket-check", Tone = "success", Hint = "Paid bookings only" }' />
+    <partial name="_StatCard" model='new StatCardModel { Label = "Reserved", Value = Model.TicketsReserved.ToString(), Icon = "hourglass", Tone = "warning", Hint = "Pending payment", Href = Url.Action("Index", "Bookings", new { Status = "PendingPayment" }) }' />
+    @if (Model.ShowRevenue)
+    {
+        <partial name="_StatCard" model='new StatCardModel { Label = "Revenue", Value = UiHelpers.Money(Model.Revenue, cur), Icon = "banknote", Tone = "success", Hint = "Paid only · " + UiHelpers.Money(Model.PendingAmount, cur) + " pending", Href = Url.Action("Index", "Reports") }' />
+    }
+</div>
+
+<div class="grid grid-main-rail">
+    <div class="stack">
+        <div class="card">
+            <div class="card-head bordered">
+                <span class="icon-tile"><i data-lucide="gauge"></i></span>
+                <h2 class="card-title">Upcoming events &middot; ticket availability</h2>
+                <a class="card-action" asp-controller="Events" asp-action="Index">All events</a>
+            </div>
+            @if (!Model.Inventory.Any())
+            {
+                <div class="empty"><i data-lucide="calendar-x"></i><div class="empty-title">No upcoming published events</div></div>
+            }
+            else
+            {
+                <div class="table-wrap">
+                    <table class="data stack-sm">
+                        <thead><tr><th>Event</th><th>Date</th><th class="right">Sold</th><th class="right">Held</th><th class="right">Left</th><th style="width:140px">Filled</th></tr></thead>
+                        <tbody>
+                            @foreach (var r in Model.Inventory)
+                            {
+                                var cls = r.FillPercent >= 100 ? "full" : r.FillPercent >= 80 ? "high" : "";
+                                <tr>
+                                    <td data-label="Event" class="cell-strong"><a asp-controller="Events" asp-action="Details" asp-route-id="@r.Event.Id">@r.Event.Name</a></td>
+                                    <td data-label="Date" class="mono nowrap">@r.Event.StartAt.ToString("dd MMM HH:mm")</td>
+                                    <td data-label="Sold" class="right mono">@r.Sold</td>
+                                    <td data-label="Held" class="right mono">@r.Held</td>
+                                    <td data-label="Left" class="right mono">@r.Remaining</td>
+                                    <td data-label="Filled"><div class="row" style="gap:8px"><div class="cap-bar @cls" style="flex:1"><span style="width:@(Math.Min(100, r.FillPercent))%"></span></div><span class="mono small">@r.FillPercent%</span></div></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <div class="card-foot kpi-def">Held = paid + pending payment. Left = allocated tickets minus held.</div>
+            }
+        </div>
+
+        <div class="grid @(Model.ShowRevenue ? "grid-2" : "")">
+            <div class="card">
+                <div class="card-head"><span class="icon-tile tone-success"><i data-lucide="bar-chart-3"></i></span><h2 class="card-title">Tickets sold by event</h2></div>
+                <div class="card-body"><partial name="_BarChart" model="Model.SalesByEvent" /><div class="kpi-def">Paid tickets, most recent events.</div></div>
+            </div>
+            @if (Model.ShowRevenue)
+            {
+                <div class="card">
+                    <div class="card-head"><span class="icon-tile tone-info"><i data-lucide="trending-up"></i></span><h2 class="card-title">Revenue per month</h2></div>
+                    <div class="card-body"><partial name="_LineChart" model="Model.RevenueByMonth" view-data="ViewData" /><div class="kpi-def">By payment date, last 6 months.</div></div>
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="stack">
+        <div class="card">
+            <div class="card-head"><span class="icon-tile"><i data-lucide="zap"></i></span><h2 class="card-title">Quick actions</h2></div>
+            <div class="card-body quick-actions">
+                @if (Me.Has(Permissions.ManageBookings))
+                {
+                    <a class="btn btn-secondary" asp-controller="Bookings" asp-action="New"><i data-lucide="plus-circle"></i> Book for a customer</a>
+                    <a class="btn btn-secondary" asp-controller="Bookings" asp-action="Index" asp-route-Status="PendingPayment"><i data-lucide="wallet"></i> Record a payment</a>
+                }
+                @if (Me.Has(Permissions.ManageCustomers))
+                {
+                    <a class="btn btn-secondary" asp-controller="Customers" asp-action="Create"><i data-lucide="user-plus"></i> Register a customer</a>
+                }
+                @if (Me.Has(Permissions.ManageEvents))
+                {
+                    <a class="btn btn-secondary" asp-controller="Events" asp-action="Create"><i data-lucide="calendar-plus"></i> Create an event</a>
+                }
+                @if (Me.Has(Permissions.ViewReports))
+                {
+                    <a class="btn btn-secondary" asp-controller="Reports" asp-action="Index"><i data-lucide="file-bar-chart"></i> Sales report</a>
+                }
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-head bordered">
+                <span class="icon-tile tone-info"><i data-lucide="receipt"></i></span>
+                <h2 class="card-title">Recent bookings</h2>
+                @if (Me.Has(Permissions.ManageBookings))
+                {
+                    <a class="card-action" asp-controller="Bookings" asp-action="Index">View all</a>
+                }
+            </div>
+            @if (!Model.RecentBookings.Any())
+            {
+                <div class="empty"><i data-lucide="ticket"></i><div class="empty-title">No bookings yet</div></div>
+            }
+            @foreach (var b in Model.RecentBookings)
+            {
+                <a class="list-row" asp-controller="Bookings" asp-action="Details" asp-route-id="@b.Id">
+                    <span class="avatar">@(UiHelpers.Initials(b.Customer!.FullName))</span>
+                    <div class="lr-main">
+                        <div class="lr-title">@b.Customer.FullName <span class="mono muted small">@b.Reference</span></div>
+                        <div class="lr-sub">@b.Quantity × @(b.TicketCategory!.Name) · @(b.Event!.Name)</div>
+                    </div>
+                    <partial name="_BookingStatus" model="b.Status" />
+                </a>
+            }
+        </div>
+    </div>
+</div>

@@ -1,0 +1,117 @@
+@model NewBookingViewModel
+@inject SettingsService Settings
+@{
+    ViewData["Title"] = "New booking";
+    var cur = Settings.Get("Currency", "RWF");
+    var json = System.Text.Json.JsonSerializer.Serialize(Model.Events.Select(e => new
+    {
+        id = e.Event.Id,
+        categories = e.Categories.Select(c => new { id = c.Category.Id, name = c.Category.Name, price = c.Category.Price, left = c.Remaining })
+    }));
+    var customerItems = Model.Customers.Select(c => new SelectListItem(
+        c.FullName + " · " + (c.Phone ?? c.Email), c.Id.ToString(), c.Id == Model.CustomerId)).ToList();
+    var eventItems = Model.Events.Select(e => new SelectListItem(
+        e.Event.Name + " — " + e.Event.StartAt.ToString("dd MMM yyyy HH:mm"), e.Event.Id.ToString(), e.Event.Id == Model.EventId)).ToList();
+    var methodItems = new List<SelectListItem>
+    {
+        new("Cash", PaymentMethod.Cash.ToString(), Model.PaymentMethod == PaymentMethod.Cash),
+        new("Mobile Money", PaymentMethod.MobileMoney.ToString(), Model.PaymentMethod == PaymentMethod.MobileMoney),
+        new("Card (at the office)", PaymentMethod.Card.ToString(), Model.PaymentMethod == PaymentMethod.Card),
+        new("Bank Transfer", PaymentMethod.BankTransfer.ToString(), Model.PaymentMethod == PaymentMethod.BankTransfer)
+    };
+    var returnUrl = Url.Action("New", new { eventId = Model.EventId });
+}
+<a class="back-link" asp-action="Index"><i data-lucide="arrow-left" class="ico-16"></i> All bookings</a>
+<div class="page-header">
+    <div>
+        <div class="eyebrow">Ticket office</div>
+        <h1 class="page-title">New booking</h1>
+        <p class="subtitle">Book tickets for a customer at the counter or by phone.</p>
+    </div>
+</div>
+
+<form asp-action="New" method="post" novalidate data-staff-booking data-events="@json" data-currency="@cur">
+    <div asp-validation-summary="ModelOnly"></div>
+    <div class="grid grid-main-rail">
+        <div class="card">
+            <div class="form-section">
+                <h3><span class="num">1</span> Customer</h3>
+                <div class="form-grid">
+                    <div class="field">
+                        <label class="label" for="customerSearch">Find customer</label>
+                        <input id="customerSearch" class="input" placeholder="Type a name or phone" data-customer-search autocomplete="off" />
+                    </div>
+                    <div class="field">
+                        <label asp-for="CustomerId" class="label">Customer <span class="req">*</span></label>
+                        <select asp-for="CustomerId" asp-items="customerItems" class="select"><option value="">Choose a customer</option></select>
+                        <span asp-validation-for="CustomerId"></span>
+                    </div>
+                </div>
+                <p class="hint mt-1 mb-0">Not registered yet? <a asp-controller="Customers" asp-action="Create" asp-route-returnUrl="@returnUrl">Register a new customer</a> and you'll come back here.</p>
+            </div>
+
+            <div class="form-section">
+                <h3><span class="num">2</span> Event &amp; tickets</h3>
+                @if (!Model.Events.Any())
+                {
+                    <div class="alert alert-warning mb-0"><i data-lucide="info"></i><div class="alert-text">There are no published upcoming events open for booking.</div></div>
+                }
+                <div class="form-grid">
+                    <div class="field full">
+                        <label asp-for="EventId" class="label">Event <span class="req">*</span></label>
+                        <select asp-for="EventId" asp-items="eventItems" class="select"><option value="">Choose an event</option></select>
+                        <span asp-validation-for="EventId"></span>
+                    </div>
+                    <div class="field">
+                        <label asp-for="TicketCategoryId" class="label">Ticket category <span class="req">*</span></label>
+                        <select id="TicketCategoryId" name="TicketCategoryId" class="select" data-value="@Model.TicketCategoryId"><option value="">Choose an event first</option></select>
+                        <span class="hint" data-cat-info></span>
+                        <span asp-validation-for="TicketCategoryId"></span>
+                    </div>
+                    <div class="field">
+                        <label class="label" for="Quantity">Quantity <span class="req">*</span></label>
+                        <div class="qty">
+                            <button type="button" data-step="-" aria-label="One less">−</button>
+                            <input id="Quantity" name="Quantity" type="number" min="1" value="@(Model.Quantity ?? 1)" />
+                            <button type="button" data-step="+" aria-label="One more">+</button>
+                        </div>
+                        <span asp-validation-for="Quantity"></span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="form-section">
+                <h3><span class="num">3</span> Payment</h3>
+                <div class="radio-group mb-2" role="radiogroup" aria-label="Payment status">
+                    <label><input type="radio" name="PaymentStatus" value="paid" checked="@(Model.PaymentStatus == "paid")" /> Paid now</label>
+                    <label><input type="radio" name="PaymentStatus" value="pending" checked="@(Model.PaymentStatus != "paid")" /> Pay later (Pending Payment)</label>
+                </div>
+                <div class="form-grid" data-pay-fields>
+                    <div class="field">
+                        <label asp-for="PaymentMethod" class="label">Payment method <span class="req">*</span></label>
+                        <select asp-for="PaymentMethod" asp-items="methodItems" class="select"><option value="">Choose…</option></select>
+                        <span asp-validation-for="PaymentMethod"></span>
+                    </div>
+                    <div class="field">
+                        <label asp-for="PaymentReference" class="label"></label>
+                        <input asp-for="PaymentReference" class="input" maxlength="100" placeholder="e.g. mobile money transaction ID" />
+                        <span asp-validation-for="PaymentReference"></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="sticky-panel">
+            <div class="card">
+                <div class="card-head"><span class="icon-tile"><i data-lucide="receipt"></i></span><h2 class="card-title">Summary</h2></div>
+                <div class="card-body">
+                    <div class="total-line"><span class="label">Total</span><span class="mono" data-total>—</span></div>
+                    <p class="hint">Total = ticket price × quantity. Availability is checked again when you save, so two clerks can never sell the same tickets.</p>
+                    <button type="submit" class="btn btn-primary btn-block"><i data-lucide="check"></i> Create booking</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</form>
+
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

@@ -1,0 +1,32 @@
+@model EventRow
+@inject SettingsService Settings
+@{
+    var e = Model.Event;
+    var cover = e.ImageFile != null ? $"background-image:url('{Url.Action("Image", "Events", new { id = e.Id })}')" : "";
+    var left = Model.Remaining;
+    var cur = Settings.Get("Currency", "RWF");
+}
+<a class="card event-card" asp-controller="Events" asp-action="Show" asp-route-id="@e.Id">
+    <div class="event-cover" style="@cover">
+        <span class="date-chip"><span class="d">@e.StartAt.ToString("dd")</span><span class="m">@e.StartAt.ToString("MMM")</span></span>
+        @if (left == 0)
+        {
+            <span class="badge tone-danger">Sold out</span>
+        }
+        else if (left <= Math.Max(20, Model.Allocated / 10))
+        {
+            <span class="badge tone-warning">Few left</span>
+        }
+        <span class="type-icon"><i data-lucide="@e.Type.Icon()"></i></span>
+    </div>
+    <div class="event-body">
+        <span class="small" style="color:var(--accent);font-weight:700;text-transform:uppercase;letter-spacing:.5px">@e.Type.DisplayName()</span>
+        <h3>@e.Name</h3>
+        <span class="event-meta"><i data-lucide="clock"></i> @e.StartAt.ToString("ddd dd MMM yyyy · HH:mm")</span>
+        <span class="event-meta"><i data-lucide="map-pin"></i> @e.Venue</span>
+        <div class="event-foot">
+            <span class="price-from">From<span class="mono">@(Model.MinPrice.HasValue ? UiHelpers.Money(Model.MinPrice.Value, cur) : "—")</span></span>
+            <span class="btn btn-primary btn-sm">@(left == 0 ? "View" : "Get tickets")</span>
+        </div>
+    </div>
+</a>

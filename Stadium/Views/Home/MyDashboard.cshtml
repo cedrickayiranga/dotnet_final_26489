@@ -1,0 +1,83 @@
+@model CustomerDashboardViewModel
+@inject CurrentUser Me
+@inject SettingsService Settings
+@{
+    ViewData["Title"] = "My dashboard";
+    var cur = Settings.Get("Currency", "RWF");
+    var firstName = (Me.User?.FullName ?? "").Split(' ')[0];
+}
+<div class="page-header">
+    <div>
+        <div class="eyebrow">My account</div>
+        <h1 class="page-title">Hello, @firstName</h1>
+        <p class="subtitle">Your upcoming tickets and recent bookings.</p>
+    </div>
+    <div class="page-actions"><a class="btn btn-primary" asp-controller="Events" asp-action="Catalogue"><i data-lucide="calendar-search"></i> Browse events</a></div>
+</div>
+
+<div class="grid grid-main-rail">
+    <div class="stack">
+        <div class="card">
+            <div class="card-head bordered"><span class="icon-tile tone-success"><i data-lucide="ticket"></i></span><h2 class="card-title">My upcoming tickets</h2>
+                <a class="card-action" asp-controller="Bookings" asp-action="Mine">All bookings</a></div>
+            @if (!Model.ActiveBookings.Any())
+            {
+                <div class="empty"><i data-lucide="ticket"></i><div class="empty-title">No upcoming tickets</div>
+                    <div class="empty-hint"><a asp-controller="Events" asp-action="Catalogue">Find an event</a> and book your seat.</div></div>
+            }
+            @foreach (var b in Model.ActiveBookings)
+            {
+                <a class="list-row" asp-controller="Bookings" asp-action="Details" asp-route-id="@b.Id">
+                    <span class="date-chip" style="position:static"><span class="d">@(b.Event!.StartAt.ToString("dd"))</span><span class="m">@b.Event.StartAt.ToString("MMM")</span></span>
+                    <div class="lr-main">
+                        <div class="lr-title">@b.Event.Name</div>
+                        <div class="lr-sub">@b.Quantity × @(b.TicketCategory!.Name) · <span class="mono">@b.Reference</span> · @b.Event.StartAt.ToString("HH:mm")</div>
+                    </div>
+                    <span class="money small">@UiHelpers.Money(b.Total, cur)</span>
+                    <partial name="_BookingStatus" model="b.Status" />
+                </a>
+            }
+        </div>
+
+        <div class="section-head" style="margin-top:12px"><h2>Coming up</h2><a asp-controller="Events" asp-action="Catalogue">See all events</a></div>
+        @if (!Model.UpcomingEvents.Any())
+        {
+            <div class="card"><div class="empty"><i data-lucide="calendar-x"></i><div class="empty-title">No upcoming events right now</div></div></div>
+        }
+        else
+        {
+            <div class="event-grid">
+                @foreach (var r in Model.UpcomingEvents)
+                {
+                    <partial name="_EventCard" model="r" />
+                }
+            </div>
+        }
+    </div>
+
+    <div class="stack">
+        <div class="card">
+            <div class="card-head bordered"><span class="icon-tile tone-info"><i data-lucide="history"></i></span><h2 class="card-title">Recent activity</h2></div>
+            @if (!Model.History.Any())
+            {
+                <div class="empty"><div class="empty-title">No bookings yet</div></div>
+            }
+            @foreach (var b in Model.History)
+            {
+                <a class="list-row" asp-controller="Bookings" asp-action="Details" asp-route-id="@b.Id">
+                    <div class="lr-main">
+                        <div class="lr-title mono">@b.Reference</div>
+                        <div class="lr-sub">@(b.Event!.Name)</div>
+                    </div>
+                    <partial name="_BookingStatus" model="b.Status" />
+                </a>
+            }
+        </div>
+        <div class="card">
+            <div class="card-body quick-actions">
+                <a class="btn btn-secondary" asp-controller="Notifications" asp-action="Index"><i data-lucide="bell"></i> Notifications</a>
+                <a class="btn btn-secondary" asp-controller="Account" asp-action="Settings"><i data-lucide="user-cog"></i> Account settings</a>
+            </div>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,97 @@
+@model EventListViewModel
+@inject CurrentUser Me
+@inject SettingsService Settings
+@{
+    ViewData["Title"] = "Events";
+    var cur = Settings.Get("Currency", "RWF");
+    var hasFilters = !string.IsNullOrEmpty(Model.Search) || Model.Type.HasValue || Model.From.HasValue || Model.To.HasValue;
+}
+<div class="page-header">
+    <div>
+        <div class="eyebrow">Operations</div>
+        <h1 class="page-title">Events</h1>
+        <p class="subtitle">Create, publish and follow ticket sales for every event.</p>
+    </div>
+    <div class="page-actions">
+        <a class="btn btn-secondary" asp-action="Categories"><i data-lucide="tags"></i> Ticket categories</a>
+        @if (Me.Has(Permissions.ManageEvents))
+        {
+            <a class="btn btn-primary" asp-action="Create"><i data-lucide="calendar-plus"></i> New event</a>
+        }
+    </div>
+</div>
+
+<div class="chips mb-2">
+    <a class="chip @(Model.Status == null ? "active" : "")" asp-action="Index" asp-route-Search="@Model.Search">All <span class="mono">@Model.Total</span></a>
+    @foreach (var s in Enum.GetValues<EventStatus>())
+    {
+        <a class="chip @(Model.Status == s ? "active" : "")" asp-action="Index" asp-route-Status="@s" asp-route-Search="@Model.Search">@s.DisplayName() <span class="mono">@Model.StatusCounts.GetValueOrDefault(s)</span></a>
+    }
+</div>
+
+<form asp-action="Index" method="get" class="card mb-2">
+    <input type="hidden" name="Status" value="@Model.Status" />
+    <div class="card-body filter-bar">
+        <div class="field grow">
+            <label class="label" for="Search">Search</label>
+            <input asp-for="Search" class="input" placeholder="Event name or venue" />
+        </div>
+        <div class="field">
+            <label class="label" for="Type">Type</label>
+            <select asp-for="Type" asp-items="Html.GetEnumSelectList<EventType>()" class="select"><option value="">All types</option></select>
+        </div>
+        <div class="field"><label class="label" for="From">From</label><input asp-for="From" type="date" class="input" /></div>
+        <div class="field"><label class="label" for="To">To</label><input asp-for="To" type="date" class="input" /></div>
+        <div class="row" style="align-self:flex-end">
+            <button type="submit" class="btn btn-primary"><i data-lucide="filter"></i> Filter</button>
+            @if (hasFilters) { <a asp-action="Index" asp-route-Status="@Model.Status" class="btn btn-ghost">Clear</a> }
+        </div>
+    </div>
+</form>
+
+<div class="card">
+    @if (!Model.Rows.Any())
+    {
+        <div class="empty">
+            <i data-lucide="calendar-x"></i>
+            <div class="empty-title">No events found</div>
+            <div class="empty-hint">Change the filters@(Me.Has(Permissions.ManageEvents) ? " or create a new event" : "").</div>
+        </div>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="data stack-sm" id="eventsTable" data-table data-page-size="15">
+                <thead>
+                    <tr><th data-sort>Event</th><th data-sort>Date</th><th>Type</th><th data-sort>Status</th><th class="right" data-sort>Capacity</th><th class="right" data-sort>Sold</th><th style="width:130px">Booked</th>
+                        @if (Me.Has(Permissions.ViewReports)) { <th class="right" data-sort>Revenue</th> }
+                        <th></th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var r in Model.Rows)
+                    {
+                        var cls = r.FillPercent >= 100 ? "full" : r.FillPercent >= 80 ? "high" : "";
+                        <tr data-row>
+                            <td data-label="Event" class="cell-strong">
+                                <a asp-action="Details" asp-route-id="@r.Event.Id">@r.Event.Name</a>
+                                <div class="small muted">@r.Event.Venue</div>
+                            </td>
+                            <td data-label="Date" class="mono nowrap" data-value="@r.Event.StartAt.ToString("yyyyMMddHHmm")">@r.Event.StartAt.ToString("dd MMM yyyy HH:mm")</td>
+                            <td data-label="Type"><span class="row" style="gap:6px"><i data-lucide="@r.Event.Type.Icon()" class="ico-16"></i> @r.Event.Type.DisplayName()</span></td>
+                            <td data-label="Status"><partial name="_EventStatus" model="r.Event.Status" /></td>
+                            <td data-label="Capacity" class="right mono" data-value="@r.Event.Capacity">@r.Event.Capacity.ToString("N0")</td>
+                            <td data-label="Sold" class="right mono" data-value="@r.Sold">@r.Sold.ToString("N0")</td>
+                            <td data-label="Booked"><div class="row" style="gap:8px"><div class="cap-bar @cls" style="flex:1"><span style="width:@(Math.Min(100, r.FillPercent))%"></span></div><span class="mono small">@r.FillPercent%</span></div></td>
+                            @if (Me.Has(Permissions.ViewReports))
+                            {
+                                <td data-label="Revenue" class="right money" data-value="@r.Revenue">@UiHelpers.Money(r.Revenue, cur)</td>
+                            }
+                            <td class="actions"><a class="btn btn-secondary btn-sm" asp-action="Details" asp-route-id="@r.Event.Id">Open</a></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <div class="card-foot">Sold = paid tickets. Booked = paid + pending payment, as a share of capacity.</div>
+    }
+</div>

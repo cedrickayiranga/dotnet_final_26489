@@ -1,0 +1,53 @@
+@model LoginViewModel
+@{
+    ViewData["Title"] = "Sign in";
+    ViewData["FullWidth"] = true;
+    Layout = "_PublicLayout";
+}
+<div class="auth">
+    <partial name="_AuthSide" />
+    <div class="auth-right">
+        <div class="card auth-card page-enter">
+            <h2>Sign in</h2>
+            <p class="subtitle">Customers, staff and administrators sign in here.</p>
+
+            <form asp-action="Login" asp-route-returnUrl="@ViewData["ReturnUrl"]" method="post" class="stack" novalidate>
+                <div asp-validation-summary="ModelOnly"></div>
+                <div class="field">
+                    <label asp-for="Email" class="label">Email</label>
+                    <input asp-for="Email" class="input" placeholder="name@example.com" autofocus autocomplete="username" />
+                    <span asp-validation-for="Email"></span>
+                </div>
+                <div class="field">
+                    <label asp-for="Password" class="label"></label>
+                    <div class="password-wrap">
+                        <input asp-for="Password" class="input" autocomplete="current-password" />
+                        <button type="button" class="password-toggle" data-password-toggle aria-label="Show password"><i data-lucide="eye"></i></button>
+                    </div>
+                    <span asp-validation-for="Password"></span>
+                </div>
+                <div class="auth-row">
+                    <label class="check"><input asp-for="RememberMe" /> Remember me</label>
+                    <button type="button" class="link-btn" data-modal-open="helpDialog">Forgot password?</button>
+                </div>
+                <button type="submit" class="btn btn-primary btn-block">Sign in <i data-lucide="arrow-right"></i></button>
+            </form>
+
+            <div class="auth-foot">
+                New customer? <a asp-action="Register" asp-route-returnUrl="@ViewData["ReturnUrl"]">Create an account</a>
+            </div>
+
+            <div class="demo-accounts">
+                <div class="section-label">Demo accounts &middot; password <code>@Stadium.Data.DbInitializer.DefaultPassword</code></div>
+                <table>
+                    <tr><td class="mono">admin@gmail.com</td><td>Administrator</td></tr>
+                    <tr><td class="mono">staff@gmail.com</td><td>Staff (ticket office)</td></tr>
+                    <tr><td class="mono">staff2@gmail.com</td><td>Staff + reports</td></tr>
+                    <tr><td class="mono">customer@gmail.com</td><td>Customer</td></tr>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

@@ -1,0 +1,56 @@
+@model BookingReviewViewModel
+@inject SettingsService Settings
+@{
+    ViewData["Title"] = "Review booking";
+    var cur = Settings.Get("Currency", "RWF");
+    var e = Model.Event;
+}
+<div class="narrow">
+    <a class="back-link" asp-controller="Events" asp-action="Show" asp-route-id="@e.Id"><i data-lucide="arrow-left" class="ico-16"></i> Back to the event</a>
+    <div class="steps" aria-label="Booking steps">
+        <span class="s done"><span class="n">1</span> Choose tickets</span><span class="sep">—</span>
+        <span class="s current"><span class="n">2</span> Review</span><span class="sep">—</span>
+        <span class="s"><span class="n">3</span> Confirmation</span>
+    </div>
+    <div class="page-header">
+        <div>
+            <h1 class="page-title">Review your booking</h1>
+            <p class="subtitle">Check the details below, then confirm.</p>
+        </div>
+    </div>
+
+    @if (Model.Error != null)
+    {
+        <div class="alert alert-error"><i data-lucide="alert-triangle"></i><div class="alert-text">@Model.Error</div></div>
+    }
+
+    <div class="card">
+        <div class="card-body">
+            <div class="field-tiles">
+                <div class="field-tile" style="grid-column:1/-1"><span class="label">Event</span><span class="value">@e.Name</span></div>
+                <div class="field-tile"><span class="label">Date</span><span class="value mono">@e.StartAt.ToString("ddd dd MMM yyyy")</span></div>
+                <div class="field-tile"><span class="label">Time</span><span class="value mono">@e.StartAt.ToString("HH:mm")</span></div>
+                <div class="field-tile"><span class="label">Venue</span><span class="value">@e.Venue</span></div>
+                <div class="field-tile"><span class="label">Category</span><span class="value">@Model.Category.Name</span></div>
+                <div class="field-tile"><span class="label">Unit price</span><span class="value money">@UiHelpers.Money(Model.Category.Price, cur)</span></div>
+                <div class="field-tile"><span class="label">Quantity</span><span class="value mono">@Model.Quantity</span></div>
+            </div>
+            <div class="total-line mt-2">
+                <span><span class="label">Total to pay</span><span class="hint" style="display:block">@Model.Quantity × @UiHelpers.Money(Model.Category.Price, cur)</span></span>
+                <span class="mono">@UiHelpers.Money(Model.Total, cur)</span>
+            </div>
+            <div class="alert alert-info mb-0">
+                <i data-lucide="info"></i>
+                <div class="alert-text">Your booking is created as <strong>Pending Payment</strong>. Pay at the ticket office or by mobile money within
+                    <strong>@Settings.Get("BookingExpiryHours", "48") hours</strong> (and before the event), or the booking expires and the tickets go back on sale.</div>
+            </div>
+        </div>
+        <form asp-action="Create" method="post" class="sticky-actions">
+            <input type="hidden" name="categoryId" value="@Model.Category.Id" />
+            <input type="hidden" name="quantity" value="@Model.Quantity" />
+            <a class="btn btn-ghost" asp-controller="Events" asp-action="Show" asp-route-id="@e.Id">Change</a>
+            <span class="spacer"></span>
+            <button type="submit" class="btn btn-primary" disabled="@(Model.Error != null)"><i data-lucide="check"></i> Confirm booking</button>
+        </form>
+    </div>
+</div>

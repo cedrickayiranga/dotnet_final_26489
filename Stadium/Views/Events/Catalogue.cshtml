@@ -1,0 +1,55 @@
+@model CatalogueViewModel
+@{
+    ViewData["Title"] = "Events";
+    var hasFilters = !string.IsNullOrWhiteSpace(Model.Search) || Model.Type.HasValue || Model.From.HasValue || Model.To.HasValue || Model.AvailableOnly;
+}
+<div class="page-header">
+    <div>
+        <div class="eyebrow">What's on</div>
+        <h1 class="page-title">Events</h1>
+        <p class="subtitle">Find a match, concert or event and book your tickets.</p>
+    </div>
+</div>
+
+<form asp-action="Catalogue" method="get" class="card mb-3">
+    <div class="card-body filter-bar">
+        <div class="field grow">
+            <label class="label" for="Search">Search</label>
+            <input asp-for="Search" class="input" placeholder="Event name or venue" />
+        </div>
+        <div class="field">
+            <label class="label" for="Type">Type</label>
+            <select asp-for="Type" asp-items="Html.GetEnumSelectList<EventType>()" class="select"><option value="">All types</option></select>
+        </div>
+        <div class="field"><label class="label" for="From">From</label><input asp-for="From" type="date" class="input" /></div>
+        <div class="field"><label class="label" for="To">To</label><input asp-for="To" type="date" class="input" /></div>
+        <div class="field" style="justify-content:flex-end">
+            <span class="label">&nbsp;</span>
+            <label class="check" style="height:40px"><input asp-for="AvailableOnly" /> Tickets available</label>
+        </div>
+        <div class="row" style="align-self:flex-end">
+            <button type="submit" class="btn btn-primary"><i data-lucide="search"></i> Search</button>
+            @if (hasFilters) { <a asp-action="Catalogue" class="btn btn-ghost">Clear</a> }
+        </div>
+    </div>
+</form>
+
+<p class="small text-2"><span class="mono">@Model.Results.Count</span> event(s)</p>
+
+@if (!Model.Results.Any())
+{
+    <div class="card empty">
+        <i data-lucide="calendar-x"></i>
+        <div class="empty-title">No events match your search</div>
+        <div class="empty-hint">@(hasFilters ? "Try another date or type, or clear the filters." : "No events are open for booking right now.")</div>
+    </div>
+}
+else
+{
+    <div class="event-grid stagger">
+        @foreach (var e in Model.Results)
+        {
+            <partial name="_EventCard" model="e" />
+        }
+    </div>
+}

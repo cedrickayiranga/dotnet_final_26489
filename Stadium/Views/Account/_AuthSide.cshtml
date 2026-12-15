@@ -1,0 +1,44 @@
+@inject SettingsService Settings
+@{
+    var hero = Settings.Get("HeroImage");
+    var style = string.IsNullOrEmpty(hero) ? "" : $"background-image:linear-gradient(rgba(11,31,58,.78),rgba(11,31,58,.86)),url('{hero}');background-size:cover;background-position:center";
+}
+<aside class="auth-left" style="@style">
+    <span class="blob blob-1"></span><span class="blob blob-2"></span>
+    <a class="logo" asp-controller="Home" asp-action="Index">
+        <span class="logo-mark"><i data-lucide="trophy"></i></span>
+        <span class="logo-text">STADIUM<small>@Settings.Get("StadiumName", "Stadium")</small></span>
+    </a>
+    <div class="auth-brand">
+        <h1 class="display">Tickets for every event</h1>
+        <p>@Settings.Get("Tagline", "Book your seat for football, concerts and more.")</p>
+        <ul class="auth-bullets">
+            <li><i data-lucide="calendar-search"></i> Browse upcoming events and prices</li>
+            <li><i data-lucide="ticket"></i> Book tickets and get a booking reference</li>
+            <li><i data-lucide="history"></i> Follow your bookings and payment status</li>
+        </ul>
+    </div>
+    <div class="security-note">
+        <i data-lucide="lock"></i>
+        <span>Passwords are stored encrypted; accounts lock after repeated failed sign-ins.</span>
+    </div>
+</aside>
+
+<dialog class="modal" id="helpDialog" aria-labelledby="helpTitle">
+    <div class="modal-head">
+        <span class="icon-tile"><i data-lucide="life-buoy"></i></span>
+        <h2 class="modal-title" id="helpTitle">Need help?</h2>
+    </div>
+    <div class="modal-body">
+        <p class="text-2">If you cannot sign in or forgot your password, contact the ticket office. Staff can reset your password.</p>
+        <dl class="dl">
+            <dt>Email</dt><dd>@Settings.Get("SupportEmail", "-")</dd>
+            <dt>Phone</dt><dd class="mono">@Settings.Get("SupportPhone", "-")</dd>
+            @if (!string.IsNullOrEmpty(Settings.Get("SupportPhone2")))
+            {
+                <dt>Phone 2</dt><dd class="mono">@Settings.Get("SupportPhone2")</dd>
+            }
+        </dl>
+    </div>
+    <div class="modal-foot"><button type="button" class="btn btn-primary" data-modal-close>Close</button></div>
+</dialog>

@@ -1,0 +1,5 @@
+@inject CurrentUser Me
+@{
+    // Administrators and staff get the admin portal (sidebar); customers and visitors get the public portal
+    Layout = Me.IsInternal ? "_Layout" : "_PublicLayout";
+}

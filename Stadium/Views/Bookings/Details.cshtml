@@ -1,0 +1,188 @@
+@model BookingDetailsViewModel
+@inject SettingsService Settings
+@{
+    var b = Model.Booking;
+    var e = b.Event!;
+    ViewData["Title"] = b.Reference;
+    var cur = Settings.Get("Currency", "RWF");
+    var canCancel = Model.CancelBlockedReason == null;
+}
+<a class="back-link" asp-action="@(Model.IsCustomerView ? "Mine" : "Index")"><i data-lucide="arrow-left" class="ico-16"></i> @(Model.IsCustomerView ? "My bookings" : "All bookings")</a>
+
+<div class="page-header">
+    <div>
+        <div class="eyebrow">Booking</div>
+        <div class="row wrap" style="gap:12px">
+            <h1 class="page-title mono">@b.Reference</h1>
+            <partial name="_BookingStatus" model="b.Status" />
+        </div>
+        <p class="subtitle">@e.Name &middot; <span class="mono">@e.StartAt.ToString("dd MMM yyyy HH:mm")</span></p>
+    </div>
+    <div class="page-actions">
+        <a class="btn btn-secondary" asp-action="Confirmation" asp-route-id="@b.Id"><i data-lucide="printer"></i> Confirmation</a>
+        @if (Model.CanMarkPaid)
+        {
+            <button type="button" class="btn btn-approve" data-modal-open="payDialog"><i data-lucide="wallet"></i> Mark as paid</button>
+        }
+        @if (Model.CanDemoPay)
+        {
+            <form asp-action="DemoPay" asp-route-id="@b.Id" method="post"
+                  data-confirm="Record a demonstration payment for @b.Reference? No real money is charged." data-confirm-title="Demonstration payment" data-confirm-ok="Confirm demo payment" data-confirm-reversible>
+                <button type="submit" class="btn btn-secondary"><i data-lucide="flask-conical"></i> Demo payment</button>
+            </form>
+        }
+        @if (canCancel)
+        {
+            <button type="button" class="btn btn-reject" data-modal-open="cancelDialog"><i data-lucide="x-circle"></i> Cancel booking</button>
+        }
+    </div>
+</div>
+
+<div class="grid grid-main-rail">
+    <div class="stack">
+        <div class="card">
+            <div class="card-head"><span class="icon-tile"><i data-lucide="ticket"></i></span><h2 class="card-title">Tickets</h2></div>
+            <div class="card-body">
+                <div class="field-tiles">
+                    <div class="field-tile" style="grid-column:1/-1"><span class="label">Event</span><span class="value">
+                        <a asp-controller="Events" asp-action="@(Model.IsCustomerView ? "Show" : "Details")" asp-route-id="@e.Id">@e.Name</a></span></div>
+                    <div class="field-tile"><span class="label">Date &amp; time</span><span class="value mono">@e.StartAt.ToString("dd MMM yyyy HH:mm")</span></div>
+                    <div class="field-tile"><span class="label">Venue</span><span class="value">@e.Venue</span></div>
+                    <div class="field-tile"><span class="label">Event status</span><span class="value"><partial name="_EventStatus" model="e.Status" /></span></div>
+                    <div class="field-tile"><span class="label">Category</span><span class="value">@(b.TicketCategory!.Name)</span></div>
+                    <div class="field-tile"><span class="label">Quantity</span><span class="value mono">@b.Quantity</span></div>
+                    <div class="field-tile"><span class="label">Unit price</span><span class="value money">@UiHelpers.Money(b.UnitPrice, cur)</span></div>
+                </div>
+                <div class="total-line mt-2 mb-0"><span class="label">Total (price × quantity)</span><span class="mono">@UiHelpers.Money(b.Total, cur)</span></div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-head"><span class="icon-tile tone-success"><i data-lucide="wallet"></i></span><h2 class="card-title">Payment</h2></div>
+            <div class="card-body">
+                <dl class="dl">
+                    <dt>Status</dt><dd><partial name="_BookingStatus" model="b.Status" /></dd>
+                    @if (b.Status == BookingStatus.PendingPayment)
+                    {
+                        <dt>Pay before</dt><dd class="mono">@(b.ExpiresAt?.ToString("dd MMM yyyy HH:mm"))</dd>
+                    }
+                    @if (b.PaymentMethod.HasValue)
+                    {
+                        <dt>Method</dt><dd>@b.PaymentMethod.Value.DisplayName()</dd>
+                        <dt>Reference</dt><dd class="mono">@(b.PaymentReference ?? "-")</dd>
+                        <dt>Paid on</dt><dd class="mono">@(b.PaidAt?.ToString("dd MMM yyyy HH:mm"))</dd>
+                        if (!Model.IsCustomerView)
+                        {
+                            <dt>Recorded by</dt><dd>@(b.PaidBy?.FullName ?? "-")</dd>
+                        }
+                    }
+                    @if (b.Status == BookingStatus.Cancelled)
+                    {
+                        <dt>Cancelled</dt><dd class="mono">@(b.CancelledAt?.ToString("dd MMM yyyy HH:mm"))</dd>
+                        <dt>Reason</dt><dd>@b.CancelReason</dd>
+                    }
+                </dl>
+                @if (b.Status == BookingStatus.Cancelled && b.PaidAt.HasValue)
+                {
+                    <p class="hint mt-2 mb-0">Cancelling does not process a refund. Refunds are handled by the ticket office.</p>
+                }
+                @if (Model.IsCustomerView && !canCancel && b.IsActive)
+                {
+                    <p class="hint mt-2 mb-0"><i data-lucide="info" class="ico-16" style="vertical-align:-3px"></i> @Model.CancelBlockedReason</p>
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="stack">
+        <div class="card">
+            <div class="card-head"><span class="icon-tile tone-info"><i data-lucide="user"></i></span><h2 class="card-title">Customer</h2></div>
+            <div class="card-body">
+                <div class="row mb-2"><span class="avatar lg">@(UiHelpers.Initials(b.Customer!.FullName))</span>
+                    <div><div style="font-weight:700">@b.Customer.FullName</div><div class="small muted">@b.Customer.Email</div></div></div>
+                <dl class="dl">
+                    <dt>Phone</dt><dd class="mono">@(b.Customer.Phone ?? "-")</dd>
+                    <dt>Booked on</dt><dd class="mono">@b.CreatedAt.ToString("dd MMM yyyy HH:mm")</dd>
+                    <dt>Channel</dt><dd>@b.Channel.DisplayName()</dd>
+                    @if (!Model.IsCustomerView)
+                    {
+                        <dt>Created by</dt><dd>@(b.CreatedBy?.FullName ?? "-")</dd>
+                    }
+                </dl>
+                @if (!Model.IsCustomerView)
+                {
+                    <a class="btn btn-secondary btn-block mt-2" asp-controller="Customers" asp-action="Details" asp-route-id="@b.CustomerId">Open customer record</a>
+                }
+            </div>
+        </div>
+
+        @if (!Model.IsCustomerView)
+        {
+            <div class="card">
+                <div class="card-head bordered"><span class="icon-tile"><i data-lucide="history"></i></span><h2 class="card-title">History</h2></div>
+                <partial name="_Timeline" model="Model.Timeline" />
+            </div>
+        }
+    </div>
+</div>
+
+@* ===== Modals ===== *@
+@if (canCancel)
+{
+    <dialog class="modal" id="cancelDialog" aria-labelledby="cancelTitle">
+        <form asp-action="Cancel" asp-route-id="@b.Id" method="post">
+            <div class="modal-head">
+                <span class="icon-tile tone-danger"><i data-lucide="x-circle"></i></span>
+                <h2 class="modal-title" id="cancelTitle">Cancel booking <span class="mono">@b.Reference</span>?</h2>
+            </div>
+            <div class="modal-body stack">
+                <p class="text-2 mb-0">@b.Quantity × @(b.TicketCategory!.Name) for “@e.Name” will be cancelled and the tickets released for sale. The booking record is kept.</p>
+                @if (b.Status == BookingStatus.Paid)
+                {
+                    <p class="warn-line mb-0"><i data-lucide="alert-circle"></i> This booking is paid. Cancelling does not refund the payment automatically.</p>
+                }
+                <div class="field">
+                    <label class="label" for="cancelReason">Reason @(Model.IsCustomerView ? "(optional)" : "")@if (!Model.IsCustomerView) { <span class="req"> *</span> }</label>
+                    <textarea id="cancelReason" name="reason" class="textarea" rows="3" maxlength="300" required="@(!Model.IsCustomerView)"></textarea>
+                </div>
+            </div>
+            <div class="modal-foot">
+                <button type="button" class="btn btn-secondary" data-modal-close>Keep booking</button>
+                <button type="submit" class="btn btn-danger">Cancel booking</button>
+            </div>
+        </form>
+    </dialog>
+}
+@if (Model.CanMarkPaid)
+{
+    <dialog class="modal" id="payDialog" aria-labelledby="payTitle">
+        <form asp-action="MarkPaid" asp-route-id="@b.Id" method="post">
+            <div class="modal-head">
+                <span class="icon-tile tone-success"><i data-lucide="wallet"></i></span>
+                <h2 class="modal-title" id="payTitle">Record payment · <span class="mono">@b.Reference</span></h2>
+            </div>
+            <div class="modal-body stack">
+                <p class="text-2 mb-0">Amount received: <strong class="money">@UiHelpers.Money(b.Total, cur)</strong> (calculated, cannot be changed).</p>
+                <div class="field">
+                    <label class="label" for="payMethod">Payment method <span class="req">*</span></label>
+                    <select id="payMethod" name="method" class="select" required>
+                        <option value="">Choose…</option>
+                        <option value="@PaymentMethod.Cash">Cash</option>
+                        <option value="@PaymentMethod.MobileMoney">Mobile Money</option>
+                        <option value="@PaymentMethod.Card">Card (at the office)</option>
+                        <option value="@PaymentMethod.BankTransfer">Bank Transfer</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label class="label" for="payRef">Transaction reference (optional)</label>
+                    <input id="payRef" name="reference" class="input" maxlength="100" placeholder="e.g. mobile money transaction ID" />
+                </div>
+                <p class="hint mb-0">Only record a payment that you have actually received.</p>
+            </div>
+            <div class="modal-foot">
+                <button type="button" class="btn btn-secondary" data-modal-close>Cancel</button>
+                <button type="submit" class="btn btn-approve"><i data-lucide="check"></i> Record payment</button>
+            </div>
+        </form>
+    </dialog>
+}

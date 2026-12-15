@@ -1,0 +1,65 @@
+@model HomeViewModel
+@{
+    ViewData["Title"] = "Home";
+    ViewData["FullWidth"] = true;
+    var heroStyle = string.IsNullOrEmpty(Model.HeroImage) ? "" : $"background-image:url('{Model.HeroImage}')";
+}
+<section class="stadium-hero" style="@heroStyle">
+    <span class="pitch-lines" aria-hidden="true"></span>
+    <div class="inner">
+        <div class="eyebrow" style="color:#6fd6c6">@Model.StadiumName</div>
+        <h1>Your seat at every big event</h1>
+        <p>@(string.IsNullOrEmpty(Model.Tagline) ? "Browse upcoming matches and concerts, choose your ticket category and book in minutes." : Model.Tagline)</p>
+        <div class="row wrap">
+            <a class="btn btn-primary" asp-controller="Events" asp-action="Catalogue"><i data-lucide="calendar-search"></i> Browse events</a>
+            <a class="btn btn-secondary" asp-controller="Bookings" asp-action="Mine"><i data-lucide="ticket"></i> My bookings</a>
+        </div>
+        <div class="row wrap mt-3" style="gap:22px;color:rgba(255,255,255,.75);font-size:13px">
+            <span><span class="mono" style="color:#fff;font-size:18px" data-count="@Model.UpcomingCount">@Model.UpcomingCount</span> upcoming events</span>
+            <span><i data-lucide="shield-check" class="ico-16" style="vertical-align:-3px"></i> Booking reference for every ticket</span>
+        </div>
+    </div>
+</section>
+
+<div class="pub-main" style="padding-top:8px">
+    <div class="section-head">
+        <div>
+            <h2>Upcoming events</h2>
+            <p class="subtitle mt-0">Published events open for booking.</p>
+        </div>
+        <a class="btn btn-secondary" asp-controller="Events" asp-action="Catalogue">See all events <i data-lucide="arrow-right"></i></a>
+    </div>
+
+    @if (!Model.Featured.Any())
+    {
+        <div class="card empty"><i data-lucide="calendar-x"></i><div class="empty-title">No events open for booking right now</div><div class="empty-hint">New events are announced here — check back soon.</div></div>
+    }
+    else
+    {
+        <div class="event-grid stagger">
+            @foreach (var e in Model.Featured)
+            {
+                <partial name="_EventCard" model="e" />
+            }
+        </div>
+    }
+
+    <div class="section-head"><h2>How booking works</h2></div>
+    <div class="grid grid-3 stagger">
+        <div class="card feature">
+            <span class="icon-tile"><i data-lucide="calendar-search"></i></span>
+            <h3>1. Choose an event</h3>
+            <p>See dates, venue, ticket categories, prices and how many tickets are left.</p>
+        </div>
+        <div class="card feature">
+            <span class="icon-tile tone-info"><i data-lucide="ticket"></i></span>
+            <h3>2. Pick your tickets</h3>
+            <p>Select a category and quantity. The total is calculated for you before you confirm.</p>
+        </div>
+        <div class="card feature">
+            <span class="icon-tile tone-success"><i data-lucide="badge-check"></i></span>
+            <h3>3. Get your reference</h3>
+            <p>Your booking gets a unique reference. Pay at the ticket office or by mobile money and show it at the gate.</p>
+        </div>
+    </div>
+</div>

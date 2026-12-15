@@ -1,0 +1,196 @@
+@model EventDetailsViewModel
+@inject CurrentUser Me
+@inject SettingsService Settings
+@{
+    var e = Model.Event;
+    ViewData["Title"] = e.Name;
+    var cur = Settings.Get("Currency", "RWF");
+    var canManage = Me.Has(Permissions.ManageEvents);
+    var editable = e.Status is EventStatus.Draft or EventStatus.Published;
+    var canComplete = e.Status == EventStatus.Published && e.StartAt <= DateTime.Now;
+    var canDelete = !Model.RecentBookings.Any();
+    var activeBookings = Model.Categories.Sum(c => c.Held);
+    var cover = e.ImageFile != null ? $"background-image:url('{Url.Action("Image", new { id = e.Id })}')" : "";
+}
+<a class="back-link" asp-action="Index"><i data-lucide="arrow-left" class="ico-16"></i> All events</a>
+
+<div class="page-header">
+    <div>
+        <div class="eyebrow">@e.Type.DisplayName()</div>
+        <div class="row wrap" style="gap:12px">
+            <h1 class="page-title">@e.Name</h1>
+            <partial name="_EventStatus" model="e.Status" />
+        </div>
+        <p class="subtitle"><span class="mono">@e.StartAt.ToString("dddd dd MMM yyyy · HH:mm")@(e.EndAt.HasValue ? "–" + e.EndAt.Value.ToString("HH:mm") : "")</span> &middot; @e.Venue</p>
+    </div>
+    <div class="page-actions">
+        @if (e.Status == EventStatus.Published)
+        {
+            <a class="btn btn-ghost" asp-action="Show" asp-route-id="@e.Id" target="_blank"><i data-lucide="external-link"></i> Public page</a>
+        }
+        @if (Me.Has(Permissions.ManageBookings) && Model.NotBookableReason == null)
+        {
+            <a class="btn btn-secondary" asp-controller="Bookings" asp-action="New" asp-route-eventId="@e.Id"><i data-lucide="plus-circle"></i> New booking</a>
+        }
+        @if (canManage && editable)
+        {
+            <a class="btn btn-primary" asp-action="Edit" asp-route-id="@e.Id"><i data-lucide="pencil"></i> Edit</a>
+        }
+        @if (canManage && canComplete)
+        {
+            <form asp-action="Complete" asp-route-id="@e.Id" method="post" data-confirm="Mark “@e.Name” as completed? It will no longer be bookable." data-confirm-title="Complete event" data-confirm-ok="Mark completed">
+                <button type="submit" class="btn btn-approve"><i data-lucide="flag"></i> Complete</button>
+            </form>
+        }
+        @if (canManage && editable)
+        {
+            <button type="button" class="btn btn-reject" data-modal-open="cancelEventDialog"><i data-lucide="ban"></i> Cancel event</button>
+        }
+    </div>
+</div>
+
+@if (e.Status == EventStatus.Cancelled)
+{
+    <div class="alert alert-error"><i data-lucide="ban"></i><div class="alert-text"><strong>Cancelled.</strong> @(e.CancelReason ?? "")</div></div>
+}
+else if (e.Status == EventStatus.Draft)
+{
+    <div class="alert alert-info"><i data-lucide="eye-off"></i><div class="alert-text">This event is a <strong>draft</strong>: customers cannot see it. Edit it and choose <em>Publish</em> when it is ready.</div></div>
+}
+else if (Model.NotBookableReason != null && e.Status == EventStatus.Published)
+{
+    <div class="alert alert-warning"><i data-lucide="info"></i><div class="alert-text">@Model.NotBookableReason</div></div>
+}
+
+<div class="grid grid-4 mb-2">
+    <partial name="_StatCard" model='new StatCardModel { Label = "Capacity", Value = e.Capacity.ToString(), Icon = "users", Tone = "neutral", Hint = Model.Allocated.ToString("N0") + " tickets allocated" }' />
+    <partial name="_StatCard" model='new StatCardModel { Label = "Sold", Value = Model.Sold.ToString(), Icon = "ticket-check", Tone = "success", Hint = "Paid" }' />
+    <partial name="_StatCard" model='new StatCardModel { Label = "Pending payment", Value = (Model.Held - Model.Sold).ToString(), Icon = "hourglass", Tone = "warning", Hint = "Reserved, not paid" }' />
+    <partial name="_StatCard" model='new StatCardModel { Label = "Available", Value = Model.Remaining.ToString(), Icon = "armchair", Tone = "accent", Hint = Me.Has(Permissions.ViewReports) ? "Revenue " + UiHelpers.Money(Model.Revenue, cur) : "Allocated minus held" }' />
+</div>
+
+<div class="grid grid-main-rail">
+    <div class="stack">
+        <div class="card">
+            <div class="card-head bordered"><span class="icon-tile"><i data-lucide="tags"></i></span><h2 class="card-title">Ticket categories</h2></div>
+            @if (!Model.Categories.Any())
+            {
+                <div class="empty"><i data-lucide="tag"></i><div class="empty-title">No ticket categories yet</div>
+                    <div class="empty-hint">Edit the event to add categories before publishing.</div></div>
+            }
+            else
+            {
+                <div class="table-wrap">
+                    <table class="data stack-sm">
+                        <thead><tr><th>Category</th><th class="right">Price</th><th class="right">Allocated</th><th class="right">Sold</th><th class="right">Pending</th><th class="right">Left</th><th style="width:120px"></th></tr></thead>
+                        <tbody>
+                            @foreach (var c in Model.Categories)
+                            {
+                                var pct = UiHelpers.Percent(c.Held, c.Category.Quantity);
+                                <tr>
+                                    <td data-label="Category" class="cell-strong">@c.Category.Name
+                                        @if (!string.IsNullOrEmpty(c.Category.Description)) { <div class="small muted">@c.Category.Description</div> }</td>
+                                    <td data-label="Price" class="right money">@UiHelpers.Money(c.Category.Price, cur)</td>
+                                    <td data-label="Allocated" class="right mono">@c.Category.Quantity.ToString("N0")</td>
+                                    <td data-label="Sold" class="right mono">@c.Sold.ToString("N0")</td>
+                                    <td data-label="Pending" class="right mono">@((c.Held - c.Sold).ToString("N0"))</td>
+                                    <td data-label="Left" class="right mono">@c.Remaining.ToString("N0")</td>
+                                    <td data-label="Booked"><div class="cap-bar @(pct >= 100 ? "full" : pct >= 80 ? "high" : "")"><span style="width:@(Math.Min(100, pct))%"></span></div></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+
+        <div class="card">
+            <div class="card-head bordered"><span class="icon-tile tone-info"><i data-lucide="receipt"></i></span><h2 class="card-title">Latest bookings</h2>
+                @if (Me.Has(Permissions.ManageBookings))
+                {
+                    <a class="card-action" asp-controller="Bookings" asp-action="Index" asp-route-EventId="@e.Id">All bookings for this event</a>
+                }
+            </div>
+            @if (!Model.RecentBookings.Any())
+            {
+                <div class="empty"><div class="empty-title">No bookings yet</div></div>
+            }
+            else
+            {
+                <div class="table-wrap">
+                    <table class="data stack-sm">
+                        <thead><tr><th>Reference</th><th>Customer</th><th>Tickets</th><th class="right">Total</th><th>Status</th></tr></thead>
+                        <tbody>
+                            @foreach (var b in Model.RecentBookings)
+                            {
+                                <tr>
+                                    <td data-label="Reference"><a asp-controller="Bookings" asp-action="Details" asp-route-id="@b.Id"><code>@b.Reference</code></a></td>
+                                    <td data-label="Customer">@(b.Customer!.FullName)</td>
+                                    <td data-label="Tickets">@b.Quantity × @(b.TicketCategory!.Name)</td>
+                                    <td data-label="Total" class="right money">@UiHelpers.Money(b.Total, cur)</td>
+                                    <td data-label="Status"><partial name="_BookingStatus" model="b.Status" /></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="stack">
+        <div class="card">
+            @if (!string.IsNullOrEmpty(cover))
+            {
+                <div class="event-banner" style="@cover;height:160px;margin:0;border-radius:var(--r-card) var(--r-card) 0 0"></div>
+            }
+            <div class="card-body">
+                <p class="pre-line text-2">@e.Description</p>
+                <dl class="dl">
+                    <dt>Type</dt><dd>@e.Type.DisplayName()</dd>
+                    <dt>Venue</dt><dd>@e.Venue</dd>
+                    <dt>Starts</dt><dd class="mono">@e.StartAt.ToString("dd MMM yyyy HH:mm")</dd>
+                    <dt>Ends</dt><dd class="mono">@(e.EndAt?.ToString("dd MMM yyyy HH:mm") ?? "-")</dd>
+                    <dt>Created by</dt><dd>@(e.CreatedBy?.FullName ?? "-")</dd>
+                    <dt>Created</dt><dd class="mono">@e.CreatedAt.ToString("dd MMM yyyy")</dd>
+                </dl>
+            </div>
+            @if (canManage && canDelete && e.Status != EventStatus.Completed)
+            {
+                <div class="card-foot">
+                    <form asp-action="Delete" asp-route-id="@e.Id" method="post" data-confirm="Delete “@e.Name” permanently? It has no bookings. This cannot be undone." data-confirm-title="Delete event" data-confirm-ok="Delete">
+                        <button type="submit" class="link-btn" style="color:var(--danger)"><i data-lucide="trash-2" class="ico-16"></i> Delete event</button>
+                    </form>
+                </div>
+            }
+        </div>
+
+        <div class="card">
+            <div class="card-head bordered"><span class="icon-tile"><i data-lucide="history"></i></span><h2 class="card-title">History</h2></div>
+            <partial name="_Timeline" model="Model.Timeline" />
+        </div>
+    </div>
+</div>
+
+@if (canManage && editable)
+{
+    <dialog class="modal" id="cancelEventDialog" aria-labelledby="cancelEventTitle">
+        <form asp-action="Cancel" asp-route-id="@e.Id" method="post">
+            <div class="modal-head">
+                <span class="icon-tile tone-danger"><i data-lucide="ban"></i></span>
+                <h2 class="modal-title" id="cancelEventTitle">Cancel “@e.Name”?</h2>
+            </div>
+            <div class="modal-body stack">
+                <p class="text-2 mb-0">The event is closed for booking and kept in the history. <strong class="mono">@activeBookings</strong> active ticket(s) will be cancelled and those customers notified. Refunds are handled by the ticket office.</p>
+                <div class="field">
+                    <label class="label" for="eventCancelReason">Reason <span class="req">*</span></label>
+                    <textarea id="eventCancelReason" name="reason" class="textarea" rows="3" maxlength="300" required placeholder="Shown to customers, e.g. postponed due to weather"></textarea>
+                </div>
+            </div>
+            <div class="modal-foot">
+                <button type="button" class="btn btn-secondary" data-modal-close>Keep event</button>
+                <button type="submit" class="btn btn-danger">Cancel event</button>
+            </div>
+        </form>
+    </dialog>
+}

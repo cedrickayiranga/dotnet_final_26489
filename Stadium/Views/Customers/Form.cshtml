@@ -1,0 +1,60 @@
+@model CustomerFormViewModel
+@{
+    var isNew = Model.Id == 0;
+    ViewData["Title"] = isNew ? "Register customer" : "Edit " + Model.FullName;
+    var formAction = isNew ? Url.Action("Create") : Url.Action("Edit", new { id = Model.Id });
+    var backUrl = !string.IsNullOrEmpty(Model.ReturnUrl) && Url.IsLocalUrl(Model.ReturnUrl) ? Model.ReturnUrl
+        : isNew ? Url.Action("Index") : Url.Action("Details", new { id = Model.Id });
+}
+<a class="back-link" href="@backUrl"><i data-lucide="arrow-left" class="ico-16"></i> Back</a>
+<div class="narrow">
+    <div class="page-header">
+        <div>
+            <div class="eyebrow">Customers</div>
+            <h1 class="page-title">@(isNew ? "Register a customer" : "Edit customer")</h1>
+            <p class="subtitle">@(isNew ? "A temporary password is created and shown once, so the customer can also sign in online." : "Update contact details or deactivate the account.")</p>
+        </div>
+    </div>
+    <form action="@formAction" method="post" asp-antiforgery="true" class="card" novalidate>
+        <input type="hidden" asp-for="Id" />
+        <input type="hidden" asp-for="ReturnUrl" />
+        <div class="card-body">
+            <div asp-validation-summary="ModelOnly"></div>
+            <div class="form-grid">
+                <div class="field full">
+                    <label asp-for="FullName" class="label">Full name <span class="req">*</span></label>
+                    <input asp-for="FullName" class="input" autocomplete="off" />
+                    <span asp-validation-for="FullName"></span>
+                </div>
+                <div class="field">
+                    <label asp-for="Email" class="label">Email <span class="req">*</span></label>
+                    <input asp-for="Email" class="input" autocomplete="off" />
+                    <span asp-validation-for="Email"></span>
+                </div>
+                <div class="field">
+                    <label asp-for="Phone" class="label">Phone number <span class="req">*</span></label>
+                    <input asp-for="Phone" class="input" placeholder="07XX XXX XXX" />
+                    <span asp-validation-for="Phone"></span>
+                </div>
+            </div>
+            @if (!isNew)
+            {
+                <div class="toggle-row" style="border-bottom:0">
+                    <div><span class="t-label">Account active</span><span class="hint">Inactive customers cannot sign in or book. Their booking history is kept.</span></div>
+                    <span class="toggle"><input type="checkbox" name="IsActive" value="true" checked="@Model.IsActive" aria-label="Account active" /><span class="track"></span></span>
+                </div>
+            }
+            else
+            {
+                <input type="hidden" name="IsActive" value="true" />
+            }
+        </div>
+        <div class="sticky-actions">
+            <a class="btn btn-ghost" href="@backUrl">Cancel</a>
+            <span class="spacer"></span>
+            <button type="submit" class="btn btn-primary"><i data-lucide="save"></i> @(isNew ? "Register customer" : "Save changes")</button>
+        </div>
+    </form>
+</div>
+
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

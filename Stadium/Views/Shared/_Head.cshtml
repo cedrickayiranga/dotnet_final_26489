@@ -1,0 +1,15 @@
+@inject SettingsService Settings
+@{
+    var accent = Settings.Get("AccentColor", "#0b7a6e");
+}
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>@ViewData["Title"] · @Settings.Get("StadiumName", "Stadium")</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Mono:wght@500;600&family=Inter:wght@400;500;600;700;800&display=swap" />
+<link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+@if (accent != "#0b7a6e")
+{
+    <style>:root { --accent: @accent; --accent-hover: color-mix(in srgb, @accent 82%, black); --accent-tint: color-mix(in srgb, @accent 12%, white); }</style>
+}
